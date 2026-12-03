@@ -162,15 +162,29 @@ function wireTikTokReorder(handle, wrapper, id) {
     handle.setPointerCapture(event.pointerId);
 
     const move = moveEvent => {
-      dropTarget = otherCards.find(card => {
+      const hoveredCard = cards.find(card => {
         const rect = card.getBoundingClientRect();
-        return moveEvent.clientY < rect.top + rect.height / 2;
+        return moveEvent.clientY >= rect.top && moveEvent.clientY <= rect.bottom;
       });
-      const targetIndex = dropTarget ? cards.indexOf(dropTarget) : cards.length;
-      destination = targetIndex - (from < targetIndex ? 1 : 0);
+      if (hoveredCard && hoveredCard !== wrapper) {
+        dropTarget = hoveredCard;
+        destination = cards.indexOf(hoveredCard);
+      } else if (hoveredCard === wrapper) {
+        dropTarget = null;
+        destination = from;
+      } else {
+        dropTarget = otherCards.find(card => {
+          const rect = card.getBoundingClientRect();
+          return moveEvent.clientY < rect.top + rect.height / 2;
+        });
+        const targetIndex = dropTarget ? cards.indexOf(dropTarget) : cards.length;
+        destination = targetIndex - (from < targetIndex ? 1 : 0);
+      }
       for (const card of cards) card.classList.remove("is-drop-target", "is-drop-end");
       if (dropTarget) dropTarget.classList.add("is-drop-target");
-      else wrapper.classList.add("is-drop-end");
+      else if (moveEvent.clientY > cards[cards.length - 1].getBoundingClientRect().bottom) {
+        wrapper.classList.add("is-drop-end");
+      }
     };
 
     const end = () => {
