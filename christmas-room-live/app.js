@@ -441,7 +441,35 @@ els.shareButton.addEventListener("click", async () => {
 const backgroundMusic = $("#background-music");
 let musicTracks = [];
 let currentTrack = -1;
+let awaitingMusicGesture = false;
 backgroundMusic.volume = Number(els.musicVolume.value);
+
+function clearMusicGestureListeners() {
+  awaitingMusicGesture = false;
+  document.removeEventListener("pointerdown", startMusicFromGesture);
+  document.removeEventListener("keydown", startMusicFromGesture);
+}
+
+function startMusicFromGesture(event) {
+  if (event.target instanceof Element && event.target.closest("#music-player, #music-reopen")) return;
+  if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+  if (!awaitingMusicGesture) return;
+
+  clearMusicGestureListeners();
+  backgroundMusic.play().catch(error => {
+    setMusicPlaying(false);
+    console.error("Could not start music after visitor interaction:", error);
+    els.musicStatus.textContent = "Could not start music. Press Play to try again.";
+  });
+}
+
+function waitForMusicGesture() {
+  if (awaitingMusicGesture) return;
+  awaitingMusicGesture = true;
+  els.musicStatus.textContent = "Your browser blocked autoplay. Tap or click anywhere to start music, or press Play.";
+  document.addEventListener("pointerdown", startMusicFromGesture);
+  document.addEventListener("keydown", startMusicFromGesture);
+}
 
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -486,9 +514,14 @@ function selectTrack(index, autoplay) {
   setMusicPlaying(false);
 
   if (autoplay) {
-    backgroundMusic.play().catch(() => {
+    backgroundMusic.play().catch(error => {
       setMusicPlaying(false);
-      els.musicStatus.textContent = "Autoplay was blocked. Press Play to start.";
+      if (error.name === "NotAllowedError") {
+        waitForMusicGesture();
+        return;
+      }
+      console.error("Could not autoplay music:", error);
+      els.musicStatus.textContent = "Could not start music. Press Play to try again.";
     });
   }
 }
@@ -555,7 +588,11 @@ els.musicSeek.addEventListener("input", () => {
   }
 });
 
-backgroundMusic.addEventListener("play", () => setMusicPlaying(true));
+backgroundMusic.addEventListener("play", () => {
+  clearMusicGestureListeners();
+  els.musicStatus.textContent = "";
+  setMusicPlaying(true);
+});
 backgroundMusic.addEventListener("pause", () => setMusicPlaying(false));
 backgroundMusic.addEventListener("ended", () => selectTrack(currentTrack + 1, true));
 backgroundMusic.addEventListener("loadedmetadata", () => {
