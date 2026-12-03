@@ -13,7 +13,7 @@ const TEXT_LIMITS = {
   countdownTitle: 160,
   countdownNote: 160,
   afterTitle: 160,
-  afterMessage: 1200,
+  afterMessage: 30000,
   buttonLabel: 160,
   buttonUrl: 500,
   recipientName: 60,
@@ -371,7 +371,7 @@ function readRequestBody(request) {
     request.setEncoding("utf8");
     request.on("data", chunk => {
       body += chunk;
-      if (Buffer.byteLength(body, "utf8") > 16 * 1024) {
+      if (Buffer.byteLength(body, "utf8") > 160 * 1024) {
         reject(new SettingsValidationError("Request is too large."));
         request.destroy();
       }
