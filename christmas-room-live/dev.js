@@ -19,6 +19,8 @@ const resizeLetterStatus = document.querySelector("#resize-letter-status");
 const resizeLetterActions = document.querySelector("#resize-letter-actions");
 const confirmLetterSizeButton = document.querySelector("#confirm-letter-size");
 const cancelLetterSizeButton = document.querySelector("#cancel-letter-size");
+const letterExtraRange = document.querySelector("#letter-extra-range");
+const letterExtraOutput = document.querySelector("#letter-extra-output");
 
 let photos = [];
 let tiktoks = [];
@@ -110,7 +112,10 @@ function updateResizeDraft(value, paper, handle) {
   resizeDraft = Math.min(4000, Math.max(0, value));
   const scale = paper.clientWidth / 560 || 1;
   paper.style.paddingBottom = `${14 + resizeDraft * scale}px`;
-  handle.setAttribute("aria-valuenow", String(Math.round(resizeDraft)));
+  if (handle) handle.setAttribute("aria-valuenow", String(Math.round(resizeDraft)));
+  letterExtraRange.value = String(Math.round(resizeDraft));
+  letterExtraOutput.value = `${Math.round(resizeDraft)} px`;
+  letterExtraOutput.textContent = `${Math.round(resizeDraft)} px`;
   resizeLetterStatus.textContent = `Extra space below the letter: ${Math.round(resizeDraft)} px.`;
 }
 
@@ -139,6 +144,47 @@ function wireLetterResize(handle, paper) {
       event.preventDefault();
       updateResizeDraft(resizeDraft + (event.key === "ArrowDown" ? step : -step), paper, handle);
     }
+  });
+}
+
+function wireTikTokReorder(handle, wrapper, id) {
+  handle.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    const from = tiktoks.indexOf(id);
+    if (from < 0) return;
+    let destination = from;
+    let dropTarget = null;
+    const cards = [...content.querySelectorAll(".pv-tiktok")];
+    const otherCards = cards.filter(card => card !== wrapper);
+    wrapper.classList.add("is-dragging");
+    handle.setPointerCapture(event.pointerId);
+
+    const move = moveEvent => {
+      dropTarget = otherCards.find(card => {
+        const rect = card.getBoundingClientRect();
+        return moveEvent.clientY < rect.top + rect.height / 2;
+      });
+      const targetIndex = dropTarget ? cards.indexOf(dropTarget) : cards.length;
+      destination = targetIndex - (from < targetIndex ? 1 : 0);
+      for (const card of cards) card.classList.remove("is-drop-target", "is-drop-end");
+      if (dropTarget) dropTarget.classList.add("is-drop-target");
+      else wrapper.classList.add("is-drop-end");
+    };
+
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      for (const card of cards) card.classList.remove("is-dragging", "is-drop-target", "is-drop-end");
+      if (destination !== from) {
+        moveTikTok(from, destination);
+        tiktokStatus.textContent = "Video order changed. Save changes to publish.";
+      }
+    };
+
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
   });
 }
 
@@ -181,13 +227,17 @@ function renderPreview() {
     for (const part of (values.afterMessage || "Your letter").split(/\n\s*\n/)) paper.append(el("p", part));
     for (const [index, id] of tiktoks.entries()) {
       const wrapper = el("div", "", "pv-tiktok");
+      const move = el("button", "Move", "pv-tiktok-move");
+      move.type = "button";
+      move.setAttribute("aria-label", `Drag TikTok video ${index + 1} to reorder`);
+      wireTikTokReorder(move, wrapper, id);
       const frame = document.createElement("iframe");
       frame.src = `https://www.tiktok.com/player/v1/${id}?controls=1`;
       frame.title = `TikTok video ${index + 1}`;
       frame.loading = "lazy";
       frame.referrerPolicy = "strict-origin-when-cross-origin";
       frame.allow = "encrypted-media; fullscreen; picture-in-picture";
-      wrapper.append(frame);
+      wrapper.append(move, frame);
       paper.append(wrapper);
     }
     if (values.buttonLabel && values.buttonUrl) paper.append(el("span", values.buttonLabel, "pv-btn"));
@@ -437,11 +487,19 @@ resizeLetterButton.addEventListener("click", () => {
   const paper = content.querySelector(".pv-paper");
   if (!paper) return;
   resizeDraft = letterExtraSpace;
+  letterExtraRange.value = String(resizeDraft);
+  letterExtraOutput.value = `${resizeDraft} px`;
+  letterExtraOutput.textContent = `${resizeDraft} px`;
   resizeLetterButton.hidden = true;
   resizeLetterActions.hidden = false;
-  resizeLetterStatus.textContent = "Drag the bottom handle down to make more room. Use the arrow keys for fine adjustments.";
+  resizeLetterStatus.textContent = "Drag the gold handle on the letter or use this slider to add space.";
   renderPreview();
-  content.querySelector(".letter-resize-handle")?.focus();
+  letterExtraRange.focus();
+});
+
+letterExtraRange.addEventListener("input", () => {
+  const paper = content.querySelector(".pv-paper");
+  if (paper) updateResizeDraft(Number(letterExtraRange.value), paper, content.querySelector(".letter-resize-handle"));
 });
 
 confirmLetterSizeButton.addEventListener("click", () => {

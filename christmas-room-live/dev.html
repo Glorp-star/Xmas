@@ -95,7 +95,7 @@
             <label class="field">
               <span class="field-head"><span>Public TikTok video link</span></span>
               <input id="tiktok-url" type="url" inputmode="url" placeholder="https://www.tiktok.com/@name/video/1234567890123456789">
-              <small>Paste a public video link in this format. Drag videos in the list to change their order in the letter.</small>
+              <small>Paste a public video link in this format. Drag a video’s Move handle in the preview to reorder it, or use the Up and Down buttons.</small>
             </label>
             <button class="ghost-button" id="add-tiktok" type="button">Add TikTok</button>
             <p class="field-hint" id="tiktok-status" role="status" aria-live="polite"></p>
@@ -126,6 +126,10 @@
             <button class="ghost-button" id="resize-letter" type="button">Resize letter</button>
             <p class="field-hint" id="resize-letter-status" role="status" aria-live="polite"></p>
             <div class="resize-letter-actions" id="resize-letter-actions" hidden>
+              <label class="resize-control" for="letter-extra-range">
+                <span>Extra space <output id="letter-extra-output" for="letter-extra-range">0 px</output></span>
+                <input id="letter-extra-range" type="range" min="0" max="4000" step="1" value="0">
+              </label>
               <button class="save-button" id="confirm-letter-size" type="button">Confirm size</button>
               <button class="ghost-button" id="cancel-letter-size" type="button">Cancel</button>
             </div>

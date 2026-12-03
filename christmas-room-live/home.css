@@ -165,10 +165,22 @@ body.has-video .landscape, body.has-video .aurora, body.has-video .moon { opacit
 
 /* ---------- frosted countdown ---------- */
 .unit {
+  position: relative; isolation: isolate; overflow: hidden;
   padding: clamp(14px, 2vw, 24px) clamp(10px, 1.6vw, 22px);
-  border: 1px solid rgba(215, 231, 231, .18); border-radius: 18px;
-  background: rgba(8, 20, 32, .38); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(220, 244, 241, .24); border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(224, 245, 239, .13), transparent 44%),
+    linear-gradient(160deg, rgba(17, 47, 59, .66), rgba(7, 23, 36, .56));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset, 0 16px 38px rgba(0, 0, 0, .18);
+  -webkit-backdrop-filter: blur(22px) saturate(145%); backdrop-filter: blur(22px) saturate(145%);
 }
+.unit::before {
+  content: ""; position: absolute; z-index: 0; top: 0; left: 12%; width: 76%; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(239, 249, 242, .56), transparent);
+}
+.unit > * { position: relative; z-index: 1; }
+.unit .time-value { color: #fffaf0; text-shadow: 0 2px 24px rgba(197, 236, 224, .18); }
+.unit .time-label { color: #f0d99b; }
 .sep { display: none; }
 .countdown { gap: clamp(8px, 1.6vw, 18px); }
 .stage h1 { text-shadow: 0 4px 40px rgba(6, 15, 26, .8); }

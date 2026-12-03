@@ -99,19 +99,22 @@
 
     <section class="mini-player" id="music-player" aria-label="Music player" hidden>
       <div class="player-top">
-        <div class="player-track">
-          <div class="player-label-row">
-            <span class="player-label">Now playing</span>
-            <button class="player-collapse" id="music-collapse" type="button" aria-label="Minimize music player" title="Minimize player">×</button>
+        <div class="player-identity">
+          <div class="player-disc" aria-hidden="true"><span>♪</span></div>
+          <div class="player-track">
+            <div class="player-label-row">
+              <span class="player-label">Now playing</span>
+              <button class="player-collapse" id="music-collapse" type="button" aria-label="Minimize music player" title="Minimize player">×</button>
+            </div>
+            <strong id="music-title">Loading songs…</strong>
+            <span class="player-artist" id="music-artist"></span>
+            <span class="player-count" id="music-count"></span>
           </div>
-          <strong id="music-title">Loading songs…</strong>
-          <span class="player-artist" id="music-artist"></span>
-          <span class="player-count" id="music-count"></span>
         </div>
         <div class="player-controls">
-          <button class="player-button" id="music-previous" type="button" aria-label="Previous track" title="Previous track" disabled>Back</button>
+          <button class="player-button player-skip" id="music-previous" type="button" aria-label="Previous track" title="Previous track" disabled>‹</button>
           <button class="player-button player-play" id="music-toggle" type="button" aria-label="Play music" aria-pressed="false" disabled>Play</button>
-          <button class="player-button" id="music-next" type="button" aria-label="Next track" title="Next track" disabled>Next</button>
+          <button class="player-button player-skip" id="music-next" type="button" aria-label="Next track" title="Next track" disabled>›</button>
         </div>
         <label class="player-volume">
           <span>Volume</span>
