@@ -317,6 +317,25 @@ function fillLetter(settings) {
     body.append(p);
   });
 
+  const embeds = $("#letter-tiktoks");
+  embeds.replaceChildren();
+  for (const [index, id] of (Array.isArray(settings.tiktoks) ? settings.tiktoks : []).entries()) {
+    if (typeof id !== "string" || !/^\d{15,25}$/.test(id)) {
+      console.error("Skipping an invalid TikTok video ID in the saved settings.");
+      continue;
+    }
+    const frame = document.createElement("iframe");
+    frame.src = `https://www.tiktok.com/player/v1/${id}?controls=1`;
+    frame.title = `TikTok video ${index + 1}`;
+    frame.loading = "lazy";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.allow = "encrypted-media; fullscreen; picture-in-picture";
+    const wrapper = document.createElement("div");
+    wrapper.className = "letter-tiktok";
+    wrapper.append(frame);
+    embeds.append(wrapper);
+  }
+
   const link = $("#after-link");
   if (settings.buttonLabel && settings.buttonUrl) {
     link.textContent = settings.buttonLabel;
@@ -331,7 +350,8 @@ function showAfterMessage(settings) {
   document.body.classList.add("is-christmas");
   document.title = `${settings.afterTitle} · The Christmas room`;
   fillLetter(settings);
-  renderPhotos(settings, "letter", $(".letter-paper"));
+  const paper = $(".letter-paper");
+  renderPhotos(settings, "letter", paper);
 
   const scene = $("#letter-scene");
   const envelope = $("#envelope");
@@ -341,6 +361,13 @@ function showAfterMessage(settings) {
   function reveal() {
     envelope.hidden = true;
     letter.hidden = false;
+    const paperWidth = paper.clientWidth;
+    const extraSpace = Number(settings.letterExtraSpace);
+    if (Number.isInteger(extraSpace) && extraSpace > 0 && extraSpace <= 4000 && paperWidth) {
+      paper.style.setProperty("--letter-extra-space", `${extraSpace * (paperWidth / 560)}px`);
+    } else {
+      paper.style.removeProperty("--letter-extra-space");
+    }
     letter.scrollIntoView({ block: "center", behavior: reducedMotion.matches ? "auto" : "smooth" });
   }
 

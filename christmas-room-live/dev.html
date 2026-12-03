@@ -91,6 +91,18 @@
           </fieldset>
 
           <fieldset class="settings-group">
+            <legend>TikTok videos in the letter</legend>
+            <label class="field">
+              <span class="field-head"><span>Public TikTok video link</span></span>
+              <input id="tiktok-url" type="url" inputmode="url" placeholder="https://www.tiktok.com/@name/video/1234567890123456789">
+              <small>Paste a public video link in this format. Drag videos in the list to change their order in the letter.</small>
+            </label>
+            <button class="ghost-button" id="add-tiktok" type="button">Add TikTok</button>
+            <p class="field-hint" id="tiktok-status" role="status" aria-live="polite"></p>
+            <div class="tiktok-list" id="tiktok-list"></div>
+          </fieldset>
+
+          <fieldset class="settings-group">
             <legend>Photos</legend>
             <small class="field-hint">Add pictures, then drag them around in the preview on the right to put them exactly where you want. Pick which page each one appears on.</small>
             <label class="ghost-button upload-button">Add a photo<input id="photo-input" type="file" accept="image/*" multiple></label>
@@ -109,6 +121,14 @@
             <button class="preview-tab" role="tab" id="tab-countdown" aria-selected="true" type="button">Countdown</button>
             <button class="preview-tab" role="tab" id="tab-envelope" aria-selected="false" type="button">Envelope</button>
             <button class="preview-tab" role="tab" id="tab-letter" aria-selected="false" type="button">Letter</button>
+          </div>
+          <div class="letter-preview-tools" id="letter-preview-tools" hidden>
+            <button class="ghost-button" id="resize-letter" type="button">Resize letter</button>
+            <p class="field-hint" id="resize-letter-status" role="status" aria-live="polite"></p>
+            <div class="resize-letter-actions" id="resize-letter-actions" hidden>
+              <button class="save-button" id="confirm-letter-size" type="button">Confirm size</button>
+              <button class="ghost-button" id="cancel-letter-size" type="button">Cancel</button>
+            </div>
           </div>
           <div class="pv-frame">
             <div class="pv-bar" aria-hidden="true"><i></i><i></i><i></i></div>

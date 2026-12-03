@@ -23,6 +23,8 @@ const TEXT_LIMITS = {
 
 const photoDirectory = path.join(dataDirectory, "photos");
 const MAX_PHOTOS = 12;
+const MAX_TIKTOKS = 12;
+const MAX_LETTER_EXTRA_SPACE = 4000;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const PHOTO_NAME = /^[a-f0-9]{16}\.(jpg|png|webp|gif)$/;
 const PHOTO_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
@@ -34,7 +36,7 @@ const SECURITY_HEADERS = {
   "Content-Security-Policy":
     "default-src 'self'; img-src 'self' data: https://i.ytimg.com; media-src 'self'; " +
     "script-src 'self' https://www.youtube.com; style-src 'self'; " +
-    "frame-src https://www.youtube-nocookie.com https://www.youtube.com; " +
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.tiktok.com; " +
     "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 };
 
@@ -74,6 +76,8 @@ function defaultSettings() {
     afterMessage: "I have been watching from the workshop, and I could not be prouder of the kindness you showed this year.\n\nThe elves tell me you were helpful, thoughtful and brave. Keep it up, and leave a cookie out for the reindeer.\n\nWishing you a day filled with warmth, wonder, and the people you love.",
     buttonLabel: "",
     buttonUrl: "",
+    tiktoks: [],
+    letterExtraSpace: 0,
     photos: []
   };
 }
@@ -261,6 +265,11 @@ function parseSettings(body) {
   }
 
   const settings = { targetDate: input.targetDate, targetTime };
+  const letterExtraSpace = input.letterExtraSpace === undefined ? 0 : Number(input.letterExtraSpace);
+  if (!Number.isInteger(letterExtraSpace) || letterExtraSpace < 0 || letterExtraSpace > MAX_LETTER_EXTRA_SPACE) {
+    throw new SettingsValidationError("Extra letter space must be between 0 and 4000 pixels.");
+  }
+  settings.letterExtraSpace = letterExtraSpace;
 
   for (const [field, limit] of Object.entries(TEXT_LIMITS)) {
     const value = input[field] === undefined ? "" : input[field];
@@ -277,6 +286,8 @@ function parseSettings(body) {
   if (settings.backgroundVideo && !youtubeId(settings.backgroundVideo)) {
     throw new SettingsValidationError("The background video must be a YouTube link, or leave it empty.");
   }
+
+  settings.tiktoks = parseTikToks(input.tiktoks);
 
   if (settings.buttonUrl) {
     let url;
@@ -297,6 +308,23 @@ function parseSettings(body) {
 
   settings.photos = parsePhotos(input.photos);
   return settings;
+}
+
+function parseTikToks(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_TIKTOKS) {
+    throw new SettingsValidationError(`You can add up to ${MAX_TIKTOKS} TikTok videos.`);
+  }
+  const ids = value.map(id => {
+    if (typeof id !== "string" || !/^\d{15,25}$/.test(id)) {
+      throw new SettingsValidationError("One of the TikTok video IDs is not valid.");
+    }
+    return id;
+  });
+  if (new Set(ids).size !== ids.length) {
+    throw new SettingsValidationError("A TikTok video can only be added once.");
+  }
+  return ids;
 }
 
 function parsePhotos(value) {

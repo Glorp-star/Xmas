@@ -27,8 +27,11 @@ DEV_PASSWORD="choose-a-long-password" npm start
 ## What you can change at /dev
 
 Date and time of day, both headings, the note, your Christmas-day message, an optional
-button, and photos: add pictures, then drag them around in the preview to place them on the
-countdown page or on the letter (size and tilt sliders too). A live preview updates as you type, and `Ctrl/Cmd+S` saves.
+button, photos, and TikTok videos. Add public TikTok video links, reorder them in the letter,
+and use the letter preview's **Resize letter** control to add space. Drag the bottom handle
+or use its arrow keys, confirm the size, then save to publish. Photos can be placed on the
+countdown page or letter (with size and tilt controls). A live preview updates as you type,
+and `Ctrl/Cmd+S` saves.
 
 ## Deploying
 

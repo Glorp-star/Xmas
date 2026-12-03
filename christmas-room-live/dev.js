@@ -9,8 +9,21 @@ const tabs = [...document.querySelectorAll(".preview-tab")];
 const photoList = document.querySelector("#photo-list");
 const photoInput = document.querySelector("#photo-input");
 const previewCard = document.querySelector("#preview-card");
+const tiktokList = document.querySelector("#tiktok-list");
+const tiktokUrl = document.querySelector("#tiktok-url");
+const tiktokStatus = document.querySelector("#tiktok-status");
+const addTikTokButton = document.querySelector("#add-tiktok");
+const letterPreviewTools = document.querySelector("#letter-preview-tools");
+const resizeLetterButton = document.querySelector("#resize-letter");
+const resizeLetterStatus = document.querySelector("#resize-letter-status");
+const resizeLetterActions = document.querySelector("#resize-letter-actions");
+const confirmLetterSizeButton = document.querySelector("#confirm-letter-size");
+const cancelLetterSizeButton = document.querySelector("#cancel-letter-size");
 
 let photos = [];
+let tiktoks = [];
+let letterExtraSpace = 0;
+let resizeDraft = null;
 let selectedPhoto = "";
 let savedSnapshot = "";
 let loaded = false;
@@ -47,7 +60,17 @@ function setFormValues(settings) {
   renderPreview();
 }
 
-const snapshot = () => JSON.stringify({ values: currentValues(), photos });
+const snapshot = () => JSON.stringify({ values: currentValues(), photos, tiktoks, letterExtraSpace });
+
+function tikTokVideoId(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !["tiktok.com", "www.tiktok.com", "m.tiktok.com"].includes(url.hostname.toLowerCase())) return null;
+    return (url.pathname.match(/^\/@[^/]+\/video\/(\d{15,25})\/?$/) || [])[1] || null;
+  } catch {
+    return null;
+  }
+}
 
 function isDirty() {
   return loaded && snapshot() !== savedSnapshot;
@@ -81,6 +104,42 @@ function remaining(values) {
   if (Number.isNaN(target.getTime())) return [0, 0, 0, 0];
   const total = Math.floor(ms / 1000);
   return [Math.floor(total / 86400), Math.floor((total % 86400) / 3600), Math.floor((total % 3600) / 60), total % 60];
+}
+
+function updateResizeDraft(value, paper, handle) {
+  resizeDraft = Math.min(4000, Math.max(0, value));
+  const scale = paper.clientWidth / 560 || 1;
+  paper.style.paddingBottom = `${14 + resizeDraft * scale}px`;
+  handle.setAttribute("aria-valuenow", String(Math.round(resizeDraft)));
+  resizeLetterStatus.textContent = `Extra space below the letter: ${Math.round(resizeDraft)} px.`;
+}
+
+function wireLetterResize(handle, paper) {
+  handle.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    const startY = event.clientY;
+    const startHeight = resizeDraft;
+    const scale = paper.clientWidth / 560 || 1;
+    handle.setPointerCapture(event.pointerId);
+    const move = moveEvent => {
+      updateResizeDraft(startHeight + (moveEvent.clientY - startY) / scale, paper, handle);
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  });
+  handle.addEventListener("keydown", event => {
+    const step = event.shiftKey ? 100 : 24;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      updateResizeDraft(resizeDraft + (event.key === "ArrowDown" ? step : -step), paper, handle);
+    }
+  });
 }
 
 function renderPreview() {
@@ -120,10 +179,36 @@ function renderPreview() {
     paper.append(el("p", `Dear ${values.recipientName || "friend"},`, "pv-dear"));
     paper.append(el("p", values.afterTitle || "Your opening line", "pv-lead"));
     for (const part of (values.afterMessage || "Your letter").split(/\n\s*\n/)) paper.append(el("p", part));
+    for (const [index, id] of tiktoks.entries()) {
+      const wrapper = el("div", "", "pv-tiktok");
+      const frame = document.createElement("iframe");
+      frame.src = `https://www.tiktok.com/player/v1/${id}?controls=1`;
+      frame.title = `TikTok video ${index + 1}`;
+      frame.loading = "lazy";
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.allow = "encrypted-media; fullscreen; picture-in-picture";
+      wrapper.append(frame);
+      paper.append(wrapper);
+    }
     if (values.buttonLabel && values.buttonUrl) paper.append(el("span", values.buttonLabel, "pv-btn"));
     paper.append(el("p", "Love, Santa Claus", "pv-sign"));
     letter.append(paper);
     content.append(letter);
+    const scale = paper.clientWidth / 560;
+    const desiredExtraSpace = resizeDraft === null ? letterExtraSpace : resizeDraft;
+    paper.style.paddingBottom = `${14 + desiredExtraSpace * scale}px`;
+    if (resizeDraft !== null) {
+      const handle = el("button", "Drag bottom");
+      handle.type = "button";
+      handle.className = "letter-resize-handle";
+      handle.setAttribute("role", "slider");
+      handle.setAttribute("aria-label", "Extra space below the letter");
+      handle.setAttribute("aria-valuemin", "0");
+      handle.setAttribute("aria-valuemax", "4000");
+      handle.setAttribute("aria-valuenow", String(Math.round(resizeDraft)));
+      paper.append(handle);
+      wireLetterResize(handle, paper);
+    }
     addPreviewPhotos(paper);
     return;
   }
@@ -190,8 +275,10 @@ function selectPhoto(src) {
 }
 
 function setMode(next) {
+  if (next !== "letter" && resizeDraft !== null) cancelLetterResize();
   mode = next;
   for (const tab of tabs) tab.setAttribute("aria-selected", String(tab.id === `tab-${next}`));
+  letterPreviewTools.hidden = next !== "letter";
   renderPreview();
 }
 
@@ -254,6 +341,122 @@ function renderPhotoList() {
   }
 }
 
+function moveTikTok(from, to) {
+  if (from < 0 || from >= tiktoks.length || to < 0 || to >= tiktoks.length || from === to) return;
+  const [id] = tiktoks.splice(from, 1);
+  tiktoks.splice(to, 0, id);
+  renderTikTokList();
+  renderPreview();
+  refreshDirty();
+}
+
+function renderTikTokList() {
+  tiktokList.replaceChildren();
+  tiktoks.forEach((id, index) => {
+    const row = el("div", "", "tiktok-row");
+    row.draggable = true;
+    row.dataset.index = String(index);
+    const label = el("span", `TikTok video ${index + 1}`, "tiktok-row-label");
+    label.title = "Drag to change the order in the letter";
+
+    const moveUp = el("button", "Up", "ghost-button");
+    moveUp.type = "button";
+    moveUp.disabled = index === 0;
+    moveUp.setAttribute("aria-label", `Move TikTok video ${index + 1} up`);
+    moveUp.addEventListener("click", () => moveTikTok(index, index - 1));
+
+    const moveDown = el("button", "Down", "ghost-button");
+    moveDown.type = "button";
+    moveDown.disabled = index === tiktoks.length - 1;
+    moveDown.setAttribute("aria-label", `Move TikTok video ${index + 1} down`);
+    moveDown.addEventListener("click", () => moveTikTok(index, index + 1));
+
+    const remove = el("button", "Remove", "ghost-button");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      tiktoks = tiktoks.filter((_, itemIndex) => itemIndex !== index);
+      renderTikTokList();
+      renderPreview();
+      refreshDirty();
+      tiktokStatus.textContent = "Video removed. Save changes to publish.";
+    });
+
+    row.addEventListener("dragstart", event => {
+      event.dataTransfer.setData("text/plain", String(index));
+      event.dataTransfer.effectAllowed = "move";
+    });
+    row.addEventListener("dragover", event => event.preventDefault());
+    row.addEventListener("drop", event => {
+      event.preventDefault();
+      const from = Number(event.dataTransfer.getData("text/plain"));
+      if (Number.isInteger(from)) moveTikTok(from, index);
+    });
+    row.append(label, moveUp, moveDown, remove);
+    tiktokList.append(row);
+  });
+}
+
+addTikTokButton.addEventListener("click", () => {
+  const id = tikTokVideoId(tiktokUrl.value.trim());
+  if (!id) {
+    tiktokStatus.textContent = "Use a public TikTok link like https://www.tiktok.com/@name/video/1234567890123456789.";
+    return;
+  }
+  if (tiktoks.includes(id)) {
+    tiktokStatus.textContent = "That video is already in the letter.";
+    return;
+  }
+  if (tiktoks.length >= 12) {
+    tiktokStatus.textContent = "You can add up to 12 TikTok videos.";
+    return;
+  }
+  tiktoks.push(id);
+  tiktokUrl.value = "";
+  tiktokStatus.textContent = "Video added. Save changes to publish it.";
+  renderTikTokList();
+  setMode("letter");
+  refreshDirty();
+});
+
+tiktokUrl.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    addTikTokButton.click();
+  }
+});
+
+function cancelLetterResize() {
+  resizeDraft = null;
+  resizeLetterActions.hidden = true;
+  resizeLetterButton.hidden = false;
+  resizeLetterStatus.textContent = "";
+  renderPreview();
+}
+
+resizeLetterButton.addEventListener("click", () => {
+  const paper = content.querySelector(".pv-paper");
+  if (!paper) return;
+  resizeDraft = letterExtraSpace;
+  resizeLetterButton.hidden = true;
+  resizeLetterActions.hidden = false;
+  resizeLetterStatus.textContent = "Drag the bottom handle down to make more room. Use the arrow keys for fine adjustments.";
+  renderPreview();
+  content.querySelector(".letter-resize-handle")?.focus();
+});
+
+confirmLetterSizeButton.addEventListener("click", () => {
+  if (resizeDraft === null) return;
+  letterExtraSpace = Math.round(resizeDraft);
+  resizeDraft = null;
+  resizeLetterActions.hidden = true;
+  resizeLetterButton.hidden = false;
+  resizeLetterStatus.textContent = "Size confirmed. Save changes to publish it.";
+  renderPreview();
+  refreshDirty();
+});
+
+cancelLetterSizeButton.addEventListener("click", cancelLetterResize);
+
 async function shrink(file) {
   if (file.type === "image/gif") return file;
   const bitmap = await createImageBitmap(file);
@@ -313,8 +516,15 @@ fetch("/api/settings", { cache: "no-store" })
   })
   .then(settings => {
     photos = Array.isArray(settings.photos) ? settings.photos : [];
+    tiktoks = Array.isArray(settings.tiktoks)
+      ? settings.tiktoks.filter(id => typeof id === "string" && /^\d{15,25}$/.test(id)).slice(0, 12)
+      : [];
+    letterExtraSpace = Number.isInteger(settings.letterExtraSpace) && settings.letterExtraSpace >= 0 && settings.letterExtraSpace <= 4000
+      ? settings.letterExtraSpace
+      : 0;
     setFormValues(settings);
     renderPhotoList();
+    renderTikTokList();
     savedSnapshot = snapshot();
     loaded = true;
   })
@@ -351,14 +561,17 @@ async function save() {
     const response = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...currentValues(), photos })
+      body: JSON.stringify({ ...currentValues(), photos, tiktoks, letterExtraSpace })
     });
     if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
     if (!response.ok) throw new Error((await response.text()) || `Save failed (${response.status}).`);
     const saved = await response.json();
     photos = saved.photos || [];
+    tiktoks = saved.tiktoks || [];
+    letterExtraSpace = saved.letterExtraSpace || 0;
     setFormValues(saved);
     renderPhotoList();
+    renderTikTokList();
     savedSnapshot = snapshot();
     setStatus("Saved. Your changes are live for everyone.");
   } catch (error) {
