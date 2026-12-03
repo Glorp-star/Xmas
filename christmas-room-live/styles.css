@@ -627,6 +627,7 @@ h1, h2 {
 .preview-panel {
   position: sticky;
   top: 22px;
+  min-width: 0;
   padding: 16px;
   border: 1px solid rgba(220, 244, 241, .18);
   border-radius: 24px;
@@ -688,7 +689,7 @@ h1, h2 {
 /* ---------- responsive ---------- */
 
 @media (max-width: 900px) {
-  .admin-layout { grid-template-columns: 1fr; }
+  .admin-layout { grid-template-columns: minmax(0, 1fr); }
   .preview-panel { position: static; order: -1; }
 }
 
@@ -761,8 +762,8 @@ h1, h2 {
 }
 .pv-thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
 .pv-content { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 380px; padding: 28px 20px; text-align: center; }
-.pv-content h2 { font-size: 30px; line-height: 1.05; text-shadow: 0 2px 20px rgba(6, 15, 26, .8); }
-.pv-content p { margin: 12px 0 0; color: #cfdfe0; font-size: 13px; line-height: 1.6; }
+.pv-content > h2 { font-size: 30px; line-height: 1.05; text-shadow: 0 2px 20px rgba(6, 15, 26, .8); }
+.pv-content > p { margin: 12px 0 0; color: #cfdfe0; font-size: 13px; line-height: 1.6; }
 .pv-units { display: flex; gap: 8px; margin-top: 20px; }
 .pv-unit { min-width: 54px; padding: 10px 6px; border: 1px solid rgba(215, 231, 231, .2); border-radius: 12px; background: rgba(8, 20, 32, .45); }
 .pv-unit b { display: block; font-family: var(--display); font-size: 26px; font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -771,16 +772,10 @@ h1, h2 {
 .pv-env::before { content: ""; position: absolute; inset: 0; background: #b92b2b; clip-path: polygon(0 100%, 0 28%, 50% 62%, 100% 28%, 100% 100%); }
 .pv-env::after { content: ""; position: absolute; inset: 0; background: #d1403a; clip-path: polygon(0 0, 100% 0, 50% 62%); }
 .pv-seal { position: absolute; left: 50%; top: 62%; z-index: 2; width: 32px; height: 32px; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e24a42, #8f1c1c); color: #f6d98a; font-size: 15px; }
-.pv-letter { width: 100%; padding: 8px; color: #4a2c25; text-align: center; background: repeating-linear-gradient(135deg, #c8302f 0 7px, #fffaf0 7px 14px); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
-.pv-paper { padding: 16px 16px 14px; background: #fffaf0; text-align: left; }
-.pv-paper .pv-from { margin: 0; color: #a8322e; font-family: var(--display); font-style: italic; font-size: 11px; text-align: center; }
-.pv-paper .pv-santa { margin: 0; color: #c8302f; font-family: "Segoe Script", "Brush Script MT", "Snell Roundhand", cursive; font-size: 30px; line-height: 1.1; text-align: center; font-weight: 400; letter-spacing: 0; }
-.pv-paper p { margin: 8px 0 0; color: #4a2c25; font-family: var(--display); font-size: 12px; line-height: 1.55; }
-.pv-paper .pv-dear { color: #c8302f; font-family: "Segoe Script", "Brush Script MT", cursive; font-size: 15px; }
-.pv-paper .pv-lead { color: #a8322e; font-style: italic; font-weight: 700; }
-.pv-paper .pv-sign { color: #c8302f; font-family: "Segoe Script", "Brush Script MT", cursive; font-size: 15px; }
-.pv-paper .pv-btn { display: inline-block; margin-top: 10px; padding: 6px 12px; border: 1px solid #a8322e; border-radius: 999px; color: #a8322e; font-size: 11px; }
-.pv-tiktok { position: relative; z-index: 2; width: min(100%, 180px); margin: 10px auto 0; aspect-ratio: 9 / 16; overflow: hidden; border: 1px solid rgba(168, 50, 46, .22); border-radius: 10px; background: #111; transition: opacity .16s ease, outline-color .16s ease; }
+.pv-letter-frame { position: relative; width: 100%; }
+.pv-letter-content { position: absolute; top: 0; transform-origin: top left; animation: none; }
+.pv-letter-content .letter-body p { opacity: 1; animation: none; }
+.pv-tiktok { position: relative; z-index: 2; transition: opacity .16s ease, outline-color .16s ease; }
 .pv-tiktok iframe { display: block; width: 100%; height: 100%; border: 0; }
 .pv-tiktok-move { position: absolute; z-index: 3; top: 7px; right: 7px; min-height: 38px; padding: 0 13px; border: 1px solid rgba(232, 247, 241, .3); border-radius: 999px; background: rgba(8, 24, 35, .76); color: #fffaf0; cursor: grab; touch-action: none; font: inherit; font-size: 11px; font-weight: 600; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .pv-tiktok-move:active { cursor: grabbing; }
@@ -819,8 +814,7 @@ body.is-christmas .photo-layer { display: none; }
 
 /* admin: photo list + draggable photos in the preview */
 .pv-photos { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.pv-paper { position: relative; }
-.pv-photos .snap, .pv-paper > .snap { pointer-events: auto; cursor: grab; touch-action: none; border-width: 3px; }
+.pv-photos .snap, .letter-paper > .snap { pointer-events: auto; cursor: grab; touch-action: none; }
 .snap.is-dragging { cursor: grabbing; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); z-index: 5; }
 .snap.is-selected { outline: 2px solid var(--gold); outline-offset: 2px; }
 .photo-list { display: grid; gap: 12px; margin-top: 16px; }
@@ -835,3 +829,8 @@ body.is-christmas .photo-layer { display: none; }
 .upload-button { display: inline-block; margin-top: 16px; cursor: pointer; }
 .upload-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .upload-button:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .photo-row { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
+  .photo-row .photo-controls { grid-column: 1 / -1; }
+  .photo-row > .ghost-button { grid-column: 2; justify-self: end; }
+}

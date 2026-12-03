@@ -31,6 +31,7 @@ let savedSnapshot = "";
 let loaded = false;
 let mode = "countdown";
 let ticker = 0;
+let letterPreviewObserver = null;
 
 function setStatus(message, kind = "") {
   statusMessage.textContent = message;
@@ -108,10 +109,11 @@ function remaining(values) {
   return [Math.floor(total / 86400), Math.floor((total % 86400) / 3600), Math.floor((total % 3600) / 60), total % 60];
 }
 
-function updateResizeDraft(value, paper, handle) {
+function updateResizeDraft(value, paper, handle, frame, letter, displayScale) {
   resizeDraft = Math.min(4000, Math.max(0, value));
   const scale = paper.clientWidth / 560 || 1;
-  paper.style.paddingBottom = `${14 + resizeDraft * scale}px`;
+  paper.style.setProperty("--letter-extra-space", `${resizeDraft * scale}px`);
+  if (frame && letter) frame.style.height = `${letter.offsetHeight * displayScale}px`;
   if (handle) handle.setAttribute("aria-valuenow", String(Math.round(resizeDraft)));
   letterExtraRange.value = String(Math.round(resizeDraft));
   letterExtraOutput.value = `${Math.round(resizeDraft)} px`;
@@ -119,15 +121,15 @@ function updateResizeDraft(value, paper, handle) {
   resizeLetterStatus.textContent = `Extra space below the letter: ${Math.round(resizeDraft)} px.`;
 }
 
-function wireLetterResize(handle, paper) {
+function wireLetterResize(handle, paper, displayScale, frame, letter) {
   handle.addEventListener("pointerdown", event => {
     event.preventDefault();
     const startY = event.clientY;
     const startHeight = resizeDraft;
-    const scale = paper.clientWidth / 560 || 1;
+    const scale = paper.clientWidth / 560 * displayScale || 1;
     handle.setPointerCapture(event.pointerId);
     const move = moveEvent => {
-      updateResizeDraft(startHeight + (moveEvent.clientY - startY) / scale, paper, handle);
+      updateResizeDraft(startHeight + (moveEvent.clientY - startY) / scale, paper, handle, frame, letter, displayScale);
     };
     const end = () => {
       handle.removeEventListener("pointermove", move);
@@ -142,7 +144,7 @@ function wireLetterResize(handle, paper) {
     const step = event.shiftKey ? 100 : 24;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      updateResizeDraft(resizeDraft + (event.key === "ArrowDown" ? step : -step), paper, handle);
+      updateResizeDraft(resizeDraft + (event.key === "ArrowDown" ? step : -step), paper, handle, frame, letter, displayScale);
     }
   });
 }
@@ -189,6 +191,10 @@ function wireTikTokReorder(handle, wrapper, id) {
 }
 
 function renderPreview() {
+  if (letterPreviewObserver) {
+    letterPreviewObserver.disconnect();
+    letterPreviewObserver = null;
+  }
   const values = currentValues();
   const id = youtubeId(values.backgroundVideo || "");
   thumb.hidden = false;
@@ -219,14 +225,26 @@ function renderPreview() {
     envelope.append(el("span", "❄", "pv-seal"));
     content.append(envelope, el("p", "Visitors tap the red envelope. It shakes, opens, and the letter appears."));
   } else {
-    const letter = el("div", "", "pv-letter");
-    const paper = el("div", "", "pv-paper");
-    paper.append(el("p", "From the desk of", "pv-from"), el("h3", "Santa Claus", "pv-santa"));
-    paper.append(el("p", `Dear ${values.recipientName || "friend"},`, "pv-dear"));
-    paper.append(el("p", values.afterTitle || "Your opening line", "pv-lead"));
-    for (const part of (values.afterMessage || "Your letter").split(/\n\s*\n/)) paper.append(el("p", part));
+    const frame = el("div", "", "pv-letter-frame");
+    const letter = el("article", "", "letter pv-letter-content");
+    letter.style.animation = "none";
+    const paper = el("div", "", "letter-paper");
+    paper.append(el("p", "From the desk of", "from-desk"));
+    paper.append(el("h2", "Santa Claus", "santa-name"));
+    paper.append(el("p", `Dear ${values.recipientName || "friend"},`, "salutation"));
+
+    const body = el("div", "", "letter-body");
+    const paragraphs = [values.afterTitle || "Your opening line", ...(values.afterMessage || "Your letter").split(/\n\s*\n/)];
+    for (const [index, text] of paragraphs.entries()) {
+      const paragraph = el("p", text.trim());
+      if (index === 0) paragraph.className = "lead";
+      body.append(paragraph);
+    }
+    paper.append(body);
+
+    const embeds = el("div", "", "letter-tiktoks");
     for (const [index, id] of tiktoks.entries()) {
-      const wrapper = el("div", "", "pv-tiktok");
+      const wrapper = el("div", "", "letter-tiktok pv-tiktok");
       const move = el("button", "Move", "pv-tiktok-move");
       move.type = "button";
       move.setAttribute("aria-label", `Drag TikTok video ${index + 1} to reorder`);
@@ -238,15 +256,43 @@ function renderPreview() {
       frame.referrerPolicy = "strict-origin-when-cross-origin";
       frame.allow = "encrypted-media; fullscreen; picture-in-picture";
       wrapper.append(move, frame);
-      paper.append(wrapper);
+      embeds.append(wrapper);
     }
-    if (values.buttonLabel && values.buttonUrl) paper.append(el("span", values.buttonLabel, "pv-btn"));
-    paper.append(el("p", "Love, Santa Claus", "pv-sign"));
+    paper.append(embeds);
+    if (values.buttonLabel && values.buttonUrl) paper.append(el("span", values.buttonLabel, "holiday-link"));
+
+    const footer = el("div", "", "letter-foot");
+    const signatureBlock = el("div");
+    const signature = el("p", "", "signature");
+    signature.append("Love,", document.createElement("br"), "Santa Claus");
+    const stamp = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    stamp.setAttribute("class", "stamp");
+    stamp.setAttribute("viewBox", "0 0 64 64");
+    stamp.setAttribute("width", "64");
+    stamp.setAttribute("height", "64");
+    stamp.setAttribute("aria-hidden", "true");
+    signatureBlock.append(signature, stamp);
+    const santa = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    santa.setAttribute("class", "santa");
+    santa.setAttribute("viewBox", "0 0 120 134");
+    santa.setAttribute("width", "120");
+    santa.setAttribute("height", "134");
+    santa.setAttribute("aria-hidden", "true");
+    footer.append(signatureBlock, santa);
+    paper.append(footer);
+
     letter.append(paper);
-    content.append(letter);
-    const scale = paper.clientWidth / 560;
+    frame.append(letter);
+    content.append(frame);
+
+    const letterWidth = Math.min(560, document.querySelector(".admin-shell").clientWidth);
+    letter.style.width = `${letterWidth}px`;
+    const displayScale = Math.min(1, frame.clientWidth / letterWidth);
+    letter.style.left = `${(frame.clientWidth - letterWidth * displayScale) / 2}px`;
+    letter.style.transform = `scale(${displayScale})`;
+
     const desiredExtraSpace = resizeDraft === null ? letterExtraSpace : resizeDraft;
-    paper.style.paddingBottom = `${14 + desiredExtraSpace * scale}px`;
+    paper.style.setProperty("--letter-extra-space", `${desiredExtraSpace * (letterWidth / 560)}px`);
     if (resizeDraft !== null) {
       const handle = el("button", "Drag bottom");
       handle.type = "button";
@@ -257,7 +303,14 @@ function renderPreview() {
       handle.setAttribute("aria-valuemax", "4000");
       handle.setAttribute("aria-valuenow", String(Math.round(resizeDraft)));
       paper.append(handle);
-      wireLetterResize(handle, paper);
+      wireLetterResize(handle, paper, displayScale, frame, letter);
+    }
+    frame.style.height = `${letter.offsetHeight * displayScale}px`;
+    if ("ResizeObserver" in window) {
+      letterPreviewObserver = new ResizeObserver(() => {
+        frame.style.height = `${letter.offsetHeight * displayScale}px`;
+      });
+      letterPreviewObserver.observe(letter);
     }
     addPreviewPhotos(paper);
     return;
@@ -484,7 +537,7 @@ function cancelLetterResize() {
 }
 
 resizeLetterButton.addEventListener("click", () => {
-  const paper = content.querySelector(".pv-paper");
+  const paper = content.querySelector(".letter-paper");
   if (!paper) return;
   resizeDraft = letterExtraSpace;
   letterExtraRange.value = String(resizeDraft);
@@ -498,8 +551,13 @@ resizeLetterButton.addEventListener("click", () => {
 });
 
 letterExtraRange.addEventListener("input", () => {
-  const paper = content.querySelector(".pv-paper");
-  if (paper) updateResizeDraft(Number(letterExtraRange.value), paper, content.querySelector(".letter-resize-handle"));
+  const paper = content.querySelector(".letter-paper");
+  const frame = content.querySelector(".pv-letter-frame");
+  const letter = content.querySelector(".pv-letter-content");
+  if (paper && frame && letter) {
+    const displayScale = letter.offsetWidth ? letter.getBoundingClientRect().width / letter.offsetWidth : 1;
+    updateResizeDraft(Number(letterExtraRange.value), paper, content.querySelector(".letter-resize-handle"), frame, letter, displayScale);
+  }
 });
 
 confirmLetterSizeButton.addEventListener("click", () => {
@@ -558,6 +616,10 @@ photoInput.addEventListener("change", async () => {
 for (const tab of tabs) {
   tab.addEventListener("click", () => setMode(tab.id.replace("tab-", "")));
 }
+
+window.addEventListener("resize", () => {
+  if (mode === "letter") renderPreview();
+});
 
 form.addEventListener("input", () => {
   updateCounters();
