@@ -1,0 +1,16 @@
+{
+  "name": "christmas-countdown",
+  "version": "2.0.0",
+  "private": true,
+  "description": "A shared Christmas countdown with a protected /dev settings page",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "export": "node export.js"
+  },
+  "dependencies": {
+    "mongodb": "^6.10.0"
+  }
+}

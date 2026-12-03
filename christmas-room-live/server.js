@@ -1,0 +1,592 @@
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+
+const port = Number(process.env.PORT) || 3000;
+const publicDirectory = __dirname;
+const dataDirectory = process.env.DATA_DIR || path.join(__dirname, "data");
+const mongoUri = process.env.MONGODB_URI || "";
+const settingsFile = path.join(dataDirectory, "site-settings.json");
+
+const TEXT_LIMITS = {
+  countdownTitle: 160,
+  countdownNote: 160,
+  afterTitle: 160,
+  afterMessage: 1200,
+  buttonLabel: 160,
+  buttonUrl: 500,
+  recipientName: 60,
+  backgroundVideo: 200
+};
+
+const photoDirectory = path.join(dataDirectory, "photos");
+const MAX_PHOTOS = 12;
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const PHOTO_NAME = /^[a-f0-9]{16}\.(jpg|png|webp|gif)$/;
+const PHOTO_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy":
+    "default-src 'self'; img-src 'self' data: https://i.ytimg.com; media-src 'self'; " +
+    "script-src 'self' https://www.youtube.com; style-src 'self'; " +
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com; " +
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+};
+
+const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#122638"/><path d="M32 10l17 24H39l12 14H13l12-14H15z" fill="#43806A"/><rect x="29" y="48" width="6" height="8" fill="#B4774D"/><circle cx="32" cy="9" r="4" fill="#F1C979"/></svg>`;
+
+class SettingsValidationError extends Error {}
+
+function youtubeId(value) {
+  try {
+    const url = new URL(value);
+    let id = "";
+    if (url.hostname === "youtu.be") id = url.pathname.slice(1);
+    else if (/(^|\.)youtube(-nocookie)?\.com$/.test(url.hostname)) {
+      id = url.searchParams.get("v") || (url.pathname.match(/^\/(?:embed|live|shorts)\/([\w-]{11})/) || [])[1] || "";
+    }
+    return /^[\w-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function nextChristmas() {
+  const now = new Date();
+  const year = now.getFullYear() + (now >= new Date(now.getFullYear(), 11, 25) ? 1 : 0);
+  return `${year}-12-25`;
+}
+
+function defaultSettings() {
+  return {
+    targetDate: nextChristmas(),
+    targetTime: "00:00",
+    countdownTitle: "The night is getting brighter.",
+    countdownNote: "A little holiday magic is on its way.",
+    afterTitle: "Merry Christmas, and thank you for your lovely letter!",
+    recipientName: "friend",
+    backgroundVideo: "",
+    afterMessage: "I have been watching from the workshop, and I could not be prouder of the kindness you showed this year.\n\nThe elves tell me you were helpful, thoughtful and brave. Keep it up, and leave a cookie out for the reindeer.\n\nWishing you a day filled with warmth, wonder, and the people you love.",
+    buttonLabel: "",
+    buttonUrl: "",
+    photos: []
+  };
+}
+
+/* ---------- storage: MongoDB when MONGODB_URI is set, otherwise files in ./data ---------- */
+
+let dbPromise = null;
+function getDb() {
+  if (!dbPromise) {
+    const { MongoClient } = require("mongodb");
+    const client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 8000 });
+    dbPromise = client.connect()
+      .then(connected => connected.db(process.env.MONGODB_DB || "christmas-room"))
+      .catch(error => {
+        dbPromise = null; // try again on the next request
+        throw error;
+      });
+  }
+  return dbPromise;
+}
+
+function fixSaved(saved) {
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+    throw new Error("Saved site settings must be a JSON object.");
+  }
+  // The old built-in YouTube default is replaced by the bundled cabin video.
+  if (saved.backgroundVideo === "https://www.youtube.com/watch?v=kfW-5iTuDnc") saved.backgroundVideo = "";
+  return { ...defaultSettings(), ...saved };
+}
+
+function readSettingsFile() {
+  try {
+    return fixSaved(JSON.parse(fs.readFileSync(settingsFile, "utf8")));
+  } catch (error) {
+    if (error.code === "ENOENT") return defaultSettings();
+    // A damaged file should never take the public page down.
+    console.error("Could not read site settings, using defaults:", error.message);
+    return defaultSettings();
+  }
+}
+
+async function readSettings() {
+  if (!mongoUri) return readSettingsFile();
+  const db = await getDb();
+  const saved = await db.collection("settings").findOne({ _id: "site" });
+  if (!saved) return defaultSettings();
+  const { _id, ...rest } = saved;
+  return fixSaved(rest);
+}
+
+async function writeSettings(settings) {
+  if (mongoUri) {
+    const db = await getDb();
+    await db.collection("settings").replaceOne({ _id: "site" }, { _id: "site", ...settings }, { upsert: true });
+    return;
+  }
+  fs.mkdirSync(dataDirectory, { recursive: true });
+  const temporaryFile = `${settingsFile}.tmp`;
+  fs.writeFileSync(temporaryFile, `${JSON.stringify(settings, null, 2)}\n`, "utf8");
+  fs.renameSync(temporaryFile, settingsFile);
+}
+
+async function savePhoto(name, type, buffer) {
+  if (mongoUri) {
+    const db = await getDb();
+    await db.collection("photos").insertOne({ _id: name, type, data: buffer, createdAt: new Date() });
+    return;
+  }
+  fs.mkdirSync(photoDirectory, { recursive: true });
+  fs.writeFileSync(path.join(photoDirectory, name), buffer);
+}
+
+async function loadPhoto(name) {
+  if (mongoUri) {
+    const db = await getDb();
+    const doc = await db.collection("photos").findOne({ _id: name });
+    return doc ? Buffer.from(doc.data.buffer) : null;
+  }
+  try {
+    return fs.readFileSync(path.join(photoDirectory, name));
+  } catch {
+    return null;
+  }
+}
+
+function send(response, status, body, contentType = "text/plain; charset=utf-8", extraHeaders = {}) {
+  response.writeHead(status, {
+    "Content-Type": contentType,
+    "Cache-Control": "no-store",
+    ...SECURITY_HEADERS,
+    ...extraHeaders
+  });
+  response.end(body);
+}
+
+function sendJson(response, status, value) {
+  send(response, status, JSON.stringify(value), "application/json; charset=utf-8");
+}
+
+/* ---------- admin auth ---------- */
+
+function matchesSecret(received, expected) {
+  // Hash first so lengths always match and timing reveals nothing.
+  const a = crypto.createHash("sha256").update(received).digest();
+  const b = crypto.createHash("sha256").update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function isAdmin(request) {
+  const match = (request.headers.authorization || "").match(/^Basic\s+(.+)$/i);
+  if (!match) return false;
+
+  const credentials = Buffer.from(match[1], "base64").toString("utf8");
+  const separator = credentials.indexOf(":");
+  if (separator < 0) return false;
+
+  const username = credentials.slice(0, separator);
+  const password = credentials.slice(separator + 1);
+  const expectedUsername = process.env.DEV_USER || "admin";
+  const expectedPassword = process.env.DEV_PASSWORD || "";
+
+  // Evaluate both so a wrong username takes as long as a wrong password.
+  const userOk = matchesSecret(username, expectedUsername);
+  const passOk = matchesSecret(password, expectedPassword);
+  return Boolean(expectedPassword) && userOk && passOk;
+}
+
+const failedLogins = new Map();
+const MAX_FAILURES = 5;
+const LOCKOUT_MS = 60 * 1000;
+
+function protectAdmin(request, response) {
+  if (!process.env.DEV_PASSWORD) {
+    send(response, 503, "Admin access is not configured. Set DEV_PASSWORD and restart the server.");
+    return false;
+  }
+
+  const ip = request.socket.remoteAddress || "unknown";
+  const record = failedLogins.get(ip);
+  if (record && record.count >= MAX_FAILURES && Date.now() < record.until) {
+    const wait = Math.ceil((record.until - Date.now()) / 1000);
+    send(response, 429, `Too many attempts. Try again in ${wait} seconds.`, "text/plain; charset=utf-8", {
+      "Retry-After": String(wait)
+    });
+    return false;
+  }
+
+  if (!isAdmin(request)) {
+    if (request.headers.authorization) {
+      const count = (record && Date.now() < record.until ? record.count : 0) + 1;
+      failedLogins.set(ip, { count, until: Date.now() + LOCKOUT_MS });
+    }
+    send(response, 401, "Sign in to manage the Christmas countdown.", "text/plain; charset=utf-8", {
+      "WWW-Authenticate": 'Basic realm="Christmas admin", charset="UTF-8"'
+    });
+    return false;
+  }
+
+  failedLogins.delete(ip);
+  return true;
+}
+
+/* ---------- validation ---------- */
+
+function isRealDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  // Parse as UTC so the check is correct in every server time zone.
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function parseSettings(body) {
+  const input = JSON.parse(body);
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new SettingsValidationError("Settings must be sent as an object.");
+  }
+
+  if (!isRealDate(input.targetDate)) {
+    throw new SettingsValidationError("Choose a valid countdown date.");
+  }
+
+  const targetTime = input.targetTime === undefined || input.targetTime === "" ? "00:00" : input.targetTime;
+  if (typeof targetTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(targetTime)) {
+    throw new SettingsValidationError("Choose a valid time of day.");
+  }
+
+  const settings = { targetDate: input.targetDate, targetTime };
+
+  for (const [field, limit] of Object.entries(TEXT_LIMITS)) {
+    const value = input[field] === undefined ? "" : input[field];
+    if (typeof value !== "string" || value.length > limit) {
+      throw new SettingsValidationError("One or more text fields are invalid or too long.");
+    }
+    settings[field] = value.trim();
+  }
+
+  for (const field of ["countdownTitle", "countdownNote", "afterTitle", "afterMessage"]) {
+    if (!settings[field]) throw new SettingsValidationError("Please fill in every required field.");
+  }
+
+  if (settings.backgroundVideo && !youtubeId(settings.backgroundVideo)) {
+    throw new SettingsValidationError("The background video must be a YouTube link, or leave it empty.");
+  }
+
+  if (settings.buttonUrl) {
+    let url;
+    try {
+      url = new URL(settings.buttonUrl);
+    } catch {
+      throw new SettingsValidationError("The button link must be a complete web address.");
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      throw new SettingsValidationError("The button link must start with http:// or https://.");
+    }
+    if (!settings.buttonLabel) {
+      throw new SettingsValidationError("Add a label for the button, or clear its web address.");
+    }
+  } else if (settings.buttonLabel) {
+    throw new SettingsValidationError("Add a link for the button, or leave its label empty.");
+  }
+
+  settings.photos = parsePhotos(input.photos);
+  return settings;
+}
+
+function parsePhotos(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_PHOTOS) {
+    throw new SettingsValidationError(`You can place up to ${MAX_PHOTOS} photos.`);
+  }
+  const clamp = (n, min, max, fallback) => (Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback);
+  return value.map(photo => {
+    const name = typeof photo?.src === "string" ? photo.src.replace(/^\/photos\//, "") : "";
+    if (!PHOTO_NAME.test(name)) throw new SettingsValidationError("One of the photos is not valid.");
+    return {
+      src: `/photos/${name}`,
+      page: photo.page === "letter" ? "letter" : "countdown",
+      x: clamp(Number(photo.x), 0, 100, 50),
+      y: clamp(Number(photo.y), 0, 100, 50),
+      w: clamp(Number(photo.w), 8, 70, 25),
+      rot: clamp(Number(photo.rot), -30, 30, 0)
+    };
+  });
+}
+
+async function removeUnusedPhotos(settings) {
+  const used = new Set(settings.photos.map(photo => photo.src.slice("/photos/".length)));
+  // Only sweep photos older than an hour so one uploaded but not yet saved is safe.
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  if (mongoUri) {
+    const db = await getDb();
+    await db.collection("photos").deleteMany({ _id: { $nin: [...used] }, createdAt: { $lt: new Date(cutoff) } });
+    return;
+  }
+  fs.readdir(photoDirectory, (error, names) => {
+    if (error) return;
+    for (const name of names) {
+      const file = path.join(photoDirectory, name);
+      fs.stat(file, (statError, stat) => {
+        if (!statError && !used.has(name) && stat.mtimeMs < cutoff) fs.unlink(file, () => {});
+      });
+    }
+  });
+}
+
+function readBinaryBody(request, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    request.on("data", chunk => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new SettingsValidationError("That photo is too big (8 MB max)."));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => resolve(Buffer.concat(chunks)));
+    request.on("error", reject);
+  });
+}
+
+function sniffImage(buffer) {
+  if (buffer.length < 12) return null;
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "jpg";
+  if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+  if (buffer.subarray(0, 4).toString("latin1") === "GIF8") return "gif";
+  if (buffer.subarray(0, 4).toString("latin1") === "RIFF" && buffer.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  return null;
+}
+
+function readRequestBody(request) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", chunk => {
+      body += chunk;
+      if (Buffer.byteLength(body, "utf8") > 16 * 1024) {
+        reject(new SettingsValidationError("Request is too large."));
+        request.destroy();
+      }
+    });
+    request.on("end", () => resolve(body));
+    request.on("error", reject);
+  });
+}
+
+/* ---------- media (with Range support so video can stream and loop) ---------- */
+
+const mediaTypes = {
+  "/media/bg.mp4": "video/mp4",
+  "/media/poster.jpg": "image/jpeg"
+};
+
+function serveMedia(request, response, pathname) {
+  const file = path.join(publicDirectory, pathname.slice(1));
+  fs.stat(file, (error, stat) => {
+    if (error || !stat.isFile()) return send(response, 404, "Not found.");
+    const size = stat.size;
+    const headers = {
+      ...SECURITY_HEADERS,
+      "Content-Type": mediaTypes[pathname],
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=3600"
+    };
+
+    let start = 0;
+    let end = size - 1;
+    let status = 200;
+    const range = request.headers.range;
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (!match || (match[1] === "" && match[2] === "")) {
+        response.writeHead(416, { "Content-Range": `bytes */${size}` });
+        return response.end();
+      }
+      if (match[1] === "") start = Math.max(0, size - Number(match[2]));
+      else {
+        start = Number(match[1]);
+        if (match[2] !== "") end = Math.min(Number(match[2]), size - 1);
+      }
+      if (start > end || start >= size) {
+        response.writeHead(416, { "Content-Range": `bytes */${size}` });
+        return response.end();
+      }
+      status = 206;
+      headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+    }
+
+    headers["Content-Length"] = end - start + 1;
+    response.writeHead(status, headers);
+    if (request.method === "HEAD") return response.end();
+    const stream = fs.createReadStream(file, { start, end });
+    stream.on("error", () => response.destroy());
+    response.on("close", () => stream.destroy());
+    stream.pipe(response);
+  });
+}
+
+/* ---------- static files ---------- */
+
+const files = {
+  "/index.html": "text/html; charset=utf-8",
+  "/dev.html": "text/html; charset=utf-8",
+  "/styles.css": "text/css; charset=utf-8",
+  "/home.css": "text/css; charset=utf-8",
+  "/app.js": "text/javascript; charset=utf-8",
+  "/dev.js": "text/javascript; charset=utf-8"
+};
+
+function serveFile(request, response, pathname) {
+  const contentType = files[pathname];
+  fs.readFile(path.join(publicDirectory, pathname.slice(1)), (error, content) => {
+    if (error) {
+      console.error("Could not serve page:", error);
+      send(response, 500, "Could not load the page.");
+      return;
+    }
+    const etag = `"${crypto.createHash("sha1").update(content).digest("hex").slice(0, 16)}"`;
+    const headers = { ETag: etag, "Cache-Control": "no-cache" };
+    if (request.headers["if-none-match"] === etag) {
+      response.writeHead(304, { ...SECURITY_HEADERS, ...headers });
+      response.end();
+      return;
+    }
+    send(response, 200, content, contentType, headers);
+  });
+}
+
+/* ---------- routes ---------- */
+
+const server = http.createServer(async (request, response) => {
+  let pathname;
+  try {
+    pathname = new URL(request.url, "http://localhost").pathname;
+  } catch {
+    send(response, 400, "Invalid request URL.");
+    return;
+  }
+
+  if (pathname === "/healthz") {
+    send(response, 200, "ok");
+    return;
+  }
+
+  if (pathname === "/favicon.svg" || pathname === "/favicon.ico") {
+    send(response, 200, FAVICON, "image/svg+xml", { "Cache-Control": "public, max-age=86400" });
+    return;
+  }
+
+  if (pathname === "/api/settings/defaults" && request.method === "GET") {
+    sendJson(response, 200, defaultSettings());
+    return;
+  }
+
+  if (pathname === "/api/settings" && request.method === "GET") {
+    try {
+      sendJson(response, 200, await readSettings());
+    } catch (error) {
+      console.error("Could not load settings:", error.message);
+      send(response, 503, "The settings are not available right now.");
+    }
+    return;
+  }
+
+  if (pathname === "/api/settings" && request.method === "POST") {
+    if (!protectAdmin(request, response)) return;
+    try {
+      const settings = parseSettings(await readRequestBody(request));
+      await writeSettings(settings);
+      removeUnusedPhotos(settings).catch(error => console.error("Photo cleanup failed:", error.message));
+      sendJson(response, 200, settings);
+    } catch (error) {
+      const isClientError = error instanceof SyntaxError || error instanceof SettingsValidationError;
+      if (!isClientError) console.error("Could not save site settings:", error);
+      send(
+        response,
+        isClientError ? 400 : 500,
+        isClientError
+          ? error instanceof SyntaxError ? "Those settings couldn't be read." : error.message
+          : "Could not save site settings."
+      );
+    }
+    return;
+  }
+
+  if (pathname === "/api/photos" && request.method === "POST") {
+    if (!protectAdmin(request, response)) return;
+    try {
+      const buffer = await readBinaryBody(request, MAX_UPLOAD_BYTES);
+      const type = sniffImage(buffer);
+      if (!type) throw new SettingsValidationError("Please choose a JPG, PNG, WebP or GIF picture.");
+      const name = `${crypto.randomBytes(8).toString("hex")}.${type}`;
+      await savePhoto(name, type, buffer);
+      sendJson(response, 200, { src: `/photos/${name}` });
+    } catch (error) {
+      const isClientError = error instanceof SettingsValidationError;
+      if (!isClientError) console.error("Could not save photo:", error);
+      send(response, isClientError ? 400 : 500, isClientError ? error.message : "Could not save the photo.");
+    }
+    return;
+  }
+
+  if (pathname.startsWith("/photos/") && (request.method === "GET" || request.method === "HEAD")) {
+    const name = pathname.slice("/photos/".length);
+    if (!PHOTO_NAME.test(name)) return send(response, 404, "Not found.");
+    loadPhoto(name).then(content => {
+      if (!content) return send(response, 404, "Not found.");
+      send(response, 200, request.method === "HEAD" ? "" : content, PHOTO_TYPES[name.split(".")[1]], {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      });
+    }).catch(error => {
+      console.error("Could not load photo:", error.message);
+      send(response, 503, "Not available right now.");
+    });
+    return;
+  }
+
+  if (mediaTypes[pathname] && (request.method === "GET" || request.method === "HEAD")) {
+    serveMedia(request, response, pathname);
+    return;
+  }
+
+  if (pathname === "/dev" || pathname === "/dev/") {
+    if (request.method !== "GET") return send(response, 405, "Method not allowed.");
+    if (!protectAdmin(request, response)) return;
+    pathname = "/dev.html";
+  } else if (pathname === "/") {
+    pathname = "/index.html";
+  } else if (pathname === "/dev.html" || pathname === "/dev.js") {
+    // Keep the admin page reachable only through the protected route.
+    if (pathname === "/dev.html" && !protectAdmin(request, response)) return;
+  }
+
+  if (!files[pathname] || request.method !== "GET") {
+    send(response, 404, "Not found.");
+    return;
+  }
+
+  serveFile(request, response, pathname);
+});
+
+if (require.main === module) {
+  server.listen(port, () => {
+    console.log(`Christmas countdown listening on http://localhost:${port} (${mongoUri ? "saving to MongoDB" : "saving to files"})`);
+    if (!process.env.DEV_PASSWORD) {
+      console.warn("Admin is disabled until DEV_PASSWORD is set.");
+    }
+  });
+  
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => server.close(() => process.exit(0)));
+  }
+}
+
+module.exports = { readSettings: readSettingsFile, FAVICON };

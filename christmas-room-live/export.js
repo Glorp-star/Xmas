@@ -1,0 +1,24 @@
+// Builds a plain static copy of the site in ./dist for free hosts (Cloudflare Pages, Netlify, GitHub Pages).
+// Run: npm run export   (uses your saved /dev settings and photos, or the suggested wording if none)
+const fs = require("node:fs");
+const path = require("node:path");
+const { readSettings, FAVICON } = require("./server.js");
+
+const out = path.join(__dirname, "dist");
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, "media"), { recursive: true });
+
+for (const file of ["index.html", "styles.css", "home.css", "app.js"]) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
+for (const file of ["bg.mp4", "poster.jpg"]) fs.copyFileSync(path.join(__dirname, "media", file), path.join(out, "media", file));
+
+const settings = readSettings();
+fs.writeFileSync(path.join(out, "settings.json"), `${JSON.stringify(settings, null, 2)}\n`);
+fs.writeFileSync(path.join(out, "favicon.svg"), FAVICON);
+
+const photoSource = path.join(process.env.DATA_DIR || path.join(__dirname, "data"), "photos");
+if (fs.existsSync(photoSource)) {
+  const used = new Set((settings.photos || []).map(photo => path.basename(photo.src)));
+  fs.mkdirSync(path.join(out, "photos"), { recursive: true });
+  for (const name of used) if (fs.existsSync(path.join(photoSource, name))) fs.copyFileSync(path.join(photoSource, name), path.join(out, "photos", name));
+}
+console.log("Done. Upload the contents of the dist folder to your host.");

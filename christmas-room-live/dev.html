@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#122638">
+    <meta name="robots" content="noindex">
+    <title>Countdown settings · The Christmas room</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/dev.js" defer></script>
+  </head>
+  <body class="admin-page">
+    <main class="admin-shell">
+      <header class="site-header">
+        <a class="wordmark" href="/" aria-label="The Christmas room home">
+          <span class="wordmark-mark" aria-hidden="true"></span>
+          <span>The Christmas room</span>
+        </a>
+        <div class="header-tools">
+          <a class="tool-button as-link" href="/" target="_blank" rel="noopener">View the site</a>
+          <a class="tool-button as-link" href="/?preview=letter" target="_blank" rel="noopener">Play the letter</a>
+        </div>
+      </header>
+
+      <section class="admin-intro">
+        <h1>Make it yours.</h1>
+        <p>Everything you change here shows up for everyone who visits. The preview on the right updates as you type.</p>
+      </section>
+
+      <div class="admin-layout">
+        <form class="settings-form" id="settings-form" novalidate>
+          <fieldset class="settings-group">
+            <legend>The look</legend>
+            <label class="field">
+              <span class="field-head"><span>Background video</span></span>
+              <input name="backgroundVideo" type="url" maxlength="200" placeholder="Empty = your cabin video">
+              <small id="video-help">Leave this empty to use your cozy cabin video (media/bg.mp4). Or paste a YouTube link to use that instead. It plays muted and loops, and snow always falls on top.</small>
+            </label>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend>Before Christmas</legend>
+            <div class="field-pair">
+              <label class="field">
+                <span class="field-head"><span>Christmas date</span></span>
+                <input name="targetDate" type="date" required>
+              </label>
+              <label class="field">
+                <span class="field-head"><span>Time of day</span></span>
+                <input name="targetTime" type="time" value="00:00" required>
+              </label>
+            </div>
+            <small class="field-hint">The countdown ends at this moment in each visitor’s own time zone.</small>
+            <label class="field">
+              <span class="field-head"><span>Countdown heading</span><span class="counter" data-for="countdownTitle"></span></span>
+              <input name="countdownTitle" type="text" maxlength="160" required>
+            </label>
+            <label class="field">
+              <span class="field-head"><span>A note beneath it</span><span class="counter" data-for="countdownNote"></span></span>
+              <input name="countdownNote" type="text" maxlength="160" required>
+            </label>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend>The letter from Santa</legend>
+            <label class="field">
+              <span class="field-head"><span>Who is it addressed to?</span><span class="counter" data-for="recipientName"></span></span>
+              <input name="recipientName" type="text" maxlength="60" placeholder="friend">
+              <small>A link like yoursite.com/?to=Rosemary puts a different name on it.</small>
+            </label>
+            <label class="field">
+              <span class="field-head"><span>Opening line</span><span class="counter" data-for="afterTitle"></span></span>
+              <input name="afterTitle" type="text" maxlength="160" required>
+            </label>
+            <label class="field">
+              <span class="field-head"><span>The letter</span><span class="counter" data-for="afterMessage"></span></span>
+              <textarea name="afterMessage" rows="7" maxlength="1200" required></textarea>
+              <small>Leave a blank line between paragraphs. When the date arrives, visitors get a red envelope that shakes and opens into this letter.</small>
+            </label>
+            <div class="field-pair">
+              <label class="field">
+                <span class="field-head"><span>Optional button label</span></span>
+                <input name="buttonLabel" type="text" maxlength="160" placeholder="See what’s inside">
+              </label>
+              <label class="field">
+                <span class="field-head"><span>Button web address</span></span>
+                <input name="buttonUrl" type="url" maxlength="500" placeholder="https://example.com">
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend>Photos</legend>
+            <small class="field-hint">Add pictures, then drag them around in the preview on the right to put them exactly where you want. Pick which page each one appears on.</small>
+            <label class="ghost-button upload-button">Add a photo<input id="photo-input" type="file" accept="image/*" multiple></label>
+            <div class="photo-list" id="photo-list"></div>
+          </fieldset>
+
+          <div class="form-actions">
+            <button class="save-button" type="submit">Save changes</button>
+            <button class="ghost-button" type="button" id="reset-button">Restore suggested wording</button>
+            <p class="save-status" id="save-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+
+        <aside class="preview-panel" aria-label="Preview">
+          <div class="preview-tabs" role="tablist">
+            <button class="preview-tab" role="tab" id="tab-countdown" aria-selected="true" type="button">Countdown</button>
+            <button class="preview-tab" role="tab" id="tab-envelope" aria-selected="false" type="button">Envelope</button>
+            <button class="preview-tab" role="tab" id="tab-letter" aria-selected="false" type="button">Letter</button>
+          </div>
+          <div class="pv-frame">
+            <div class="pv-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="pv-screen" id="preview-card" role="tabpanel">
+              <img class="pv-thumb" id="pv-thumb" alt="" hidden>
+              <div class="pv-content" id="pv-content"></div>
+            </div>
+          </div>
+          <p class="preview-note">The real page adds falling snow and the moving video.</p>
+        </aside>
+      </div>
+
+      <footer class="admin-footer">
+        <span>Your words will appear on the public countdown.</span>
+        <a href="/">Back to the Christmas room</a>
+      </footer>
+    </main>
+  </body>
+</html>

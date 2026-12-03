@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c2236">
+    <meta name="description" content="A little holiday magic is on its way.">
+    <meta property="og:title" content="The Christmas room">
+    <meta property="og:description" content="A little holiday magic is on its way.">
+    <title>Christmas is on its way</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/home.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body class="home">
+    <div class="aurora" aria-hidden="true"><i></i><i></i></div>
+    <div class="moon" aria-hidden="true"></div>
+
+    <svg class="landscape" viewBox="0 0 1440 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="spill"><stop offset="0" stop-color="#f4c76a" stop-opacity=".45"/><stop offset="1" stop-color="#f4c76a" stop-opacity="0"/></radialGradient>
+        <g id="pine">
+          <path d="M0 -110L34 -50H16L46 -6H20L56 40H-56L-20 -6H-46L-16 -50H-34Z" fill="#0d2b2d"/>
+          <rect x="-6" y="40" width="12" height="16" fill="#1b1a1a"/>
+        </g>
+      </defs>
+      <path d="M0 250C180 190 320 235 520 208C760 176 900 245 1120 220C1260 202 1360 226 1440 208V460H0Z" fill="#245a63" opacity=".8"/>
+      <path d="M0 316C220 266 420 326 640 296C860 266 1060 326 1440 280V460H0Z" fill="#173a47"/>
+      <use href="#pine" transform="translate(120 300) scale(1.5)"/>
+      <use href="#pine" transform="translate(250 330) scale(1.1)"/>
+      <use href="#pine" transform="translate(1190 310) scale(1.4)"/>
+      <use href="#pine" transform="translate(1320 335) scale(1)"/>
+      <path d="M0 384C260 350 520 398 800 374C1080 350 1260 388 1440 364V460H0Z" fill="#e3ecec"/>
+      <path d="M0 420C300 396 560 430 860 410C1100 394 1280 420 1440 404V460H0Z" fill="#cfdddf"/>
+      <ellipse cx="814" cy="392" rx="120" ry="14" fill="url(#spill)"/>
+
+      <g transform="translate(470 150) scale(.55)">
+        <g class="star-glow">
+          <circle cx="219" cy="108" r="34" fill="#F1C979" opacity=".18"/>
+          <path d="M219 82L231 105L257 109L238 127L243 153L219 141L196 153L200 127L181 109L207 105L219 82Z" fill="#F1C979"/>
+        </g>
+        <path d="M220 118L145 221H184L116 305H166L89 394H351L274 305H324L256 221H295L220 118Z" fill="#35695B"/>
+        <path d="M220 153L173 222H195L139 293H176L121 367H319L264 293H301L245 222H267L220 153Z" fill="#43806A"/>
+        <path d="M220 313V410" stroke="#B4774D" stroke-width="23" stroke-linecap="round"/>
+        <path d="M216 181C197 216 242 229 216 260C191 290 240 302 214 333C202 348 206 364 218 376" stroke="#F0CF82" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 8"/>
+        <circle class="light l1" cx="191" cy="236" r="9" fill="#D87968"/>
+        <circle class="light l2" cx="250" cy="269" r="9" fill="#E9BD68"/>
+        <circle class="light l3" cx="183" cy="311" r="9" fill="#D87968"/>
+        <circle class="light l4" cx="261" cy="340" r="9" fill="#E9BD68"/>
+        <circle class="light l5" cx="220" cy="196" r="6" fill="#F5E9D1"/>
+        <circle class="light l6" cx="156" cy="360" r="6" fill="#F5E9D1"/>
+        <circle class="light l7" cx="288" cy="362" r="6" fill="#F5E9D1"/>
+        <circle class="light l8" cx="218" cy="288" r="6" fill="#D87968"/>
+        <rect x="131" y="376" width="46" height="38" rx="3" fill="#C45A50"/>
+        <path d="M153 376V414M131 389H177" stroke="#E8C477" stroke-width="4"/>
+        <rect x="267" y="383" width="42" height="32" rx="3" fill="#D8AD64"/>
+        <path d="M288 383V415M267 394H309" stroke="#F5E9D1" stroke-width="3"/>
+      </g>
+
+      <g>
+        <rect x="855" y="288" width="16" height="30" fill="#3a2824"/>
+        <rect x="755" y="324" width="130" height="52" fill="#4a322b"/>
+        <path d="M738 326L820 274L902 326Z" fill="#2a1d1b"/>
+        <path d="M738 326L820 274L902 326L890 326L820 286L750 326Z" fill="#f4f7f6"/>
+        <rect class="window-glow" x="790" y="338" width="30" height="24" fill="#f4c76a"/>
+        <path d="M805 338V362M790 350H820" stroke="#4a322b" stroke-width="2"/>
+        <rect x="846" y="344" width="20" height="32" fill="#2a1d1b"/>
+      </g>
+    </svg>
+
+    <div class="video-bg" id="video-bg" aria-hidden="true"><div id="yt-player"></div></div>
+    <div class="video-veil" aria-hidden="true"></div>
+
+    <div class="photo-layer" id="photo-layer" aria-hidden="true"></div>
+    <canvas id="sky" aria-hidden="true"></canvas>
+
+    <main class="page-shell">
+      <header class="site-header">
+        <a class="wordmark" href="/" aria-label="The Christmas room home">
+          <span class="wordmark-mark" aria-hidden="true"></span>
+          <span>The Christmas room</span>
+        </a>
+        <div class="header-tools">
+          <button class="tool-button" id="share-button" type="button">Share</button>
+        </div>
+      </header>
+
+      <section class="stage" id="stage" aria-labelledby="page-title">
+        <h1 id="page-title">The night is getting brighter.</h1>
+        <p class="hero-note" id="countdown-note">A little holiday magic is on its way.</p>
+
+        <div class="countdown" id="countdown" role="timer" aria-label="Time remaining until Christmas">
+          <div class="unit"><span class="time-value" id="days">--</span><span class="time-label">days</span></div>
+          <span class="sep" aria-hidden="true">:</span>
+          <div class="unit"><span class="time-value" id="hours">--</span><span class="time-label">hours</span></div>
+          <span class="sep" aria-hidden="true">:</span>
+          <div class="unit"><span class="time-value" id="minutes">--</span><span class="time-label">minutes</span></div>
+          <span class="sep" aria-hidden="true">:</span>
+          <div class="unit"><span class="time-value" id="seconds">--</span><span class="time-label">seconds</span></div>
+        </div>
+        <p class="countdown-footnote" id="countdown-footnote">Counting down…</p>
+        <p class="sr-only" id="countdown-sr" aria-live="polite"></p>
+        <p class="load-error" id="load-error" role="alert" hidden>We couldn’t load the countdown. Check your connection and <a href="/">refresh the page</a>.</p>
+      </section>
+
+      <section class="letter-scene" id="letter-scene" hidden aria-live="polite">
+        <button class="envelope" id="envelope" type="button" aria-label="A letter has arrived. Tap the envelope to open it.">
+          <span class="env-part env-back"></span>
+          <span class="env-part env-peek"></span>
+          <span class="env-part env-front"></span>
+          <span class="env-part env-flap"></span>
+          <span class="seal" aria-hidden="true">❄</span>
+          <span class="env-hint">A letter has arrived. Tap the envelope.</span>
+        </button>
+
+        <article class="letter" id="letter" hidden aria-label="A letter from Santa Claus">
+          <div class="letter-paper">
+            <svg class="holly" viewBox="0 0 96 80" aria-hidden="true">
+              <path d="M8 40C20 14 44 12 58 26C42 30 28 40 8 40Z" fill="#2f6b3f"/>
+              <path d="M18 62C26 34 50 26 72 38C54 46 40 58 18 62Z" fill="#3c8250"/>
+              <circle cx="44" cy="38" r="7" fill="#c8302f"/><circle cx="54" cy="46" r="6" fill="#d8453f"/><circle cx="36" cy="48" r="5" fill="#c8302f"/>
+            </svg>
+            <p class="from-desk">From the desk of</p>
+            <h2 class="santa-name">Santa Claus</h2>
+            <p class="salutation" id="salutation">Dear friend,</p>
+            <div class="letter-body" id="letter-body"></div>
+            <a class="holiday-link" id="after-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+            <div class="letter-foot">
+              <div>
+                <p class="signature">Love,<br>Santa Claus</p>
+                <svg class="stamp" viewBox="0 0 64 64" aria-hidden="true">
+                  <circle cx="32" cy="32" r="27" fill="none" stroke="#c8302f" stroke-width="2"/>
+                  <circle cx="32" cy="32" r="22" fill="none" stroke="#c8302f" stroke-width="1" stroke-dasharray="2 3"/>
+                  <text x="32" y="30" text-anchor="middle" font-size="8" fill="#c8302f" font-family="Georgia, serif">North</text>
+                  <text x="32" y="40" text-anchor="middle" font-size="8" fill="#c8302f" font-family="Georgia, serif">Pole</text>
+                </svg>
+              </div>
+              <svg class="santa" viewBox="0 0 120 134" aria-hidden="true">
+                <path d="M24 56C26 22 48 8 72 14C94 20 100 40 96 56Z" fill="#c8302f"/>
+                <circle cx="98" cy="22" r="10" fill="#fff" stroke="#e8e0d0"/>
+                <circle cx="60" cy="72" r="23" fill="#f4c9a8"/>
+                <path d="M26 66C24 102 42 128 60 128C78 128 96 102 94 66C84 84 36 84 26 66Z" fill="#fff" stroke="#e8e0d0"/>
+                <ellipse cx="60" cy="56" rx="42" ry="10" fill="#fff" stroke="#e8e0d0"/>
+                <path d="M42 80C50 72 56 80 60 76C64 80 70 72 78 80C70 90 50 90 42 80Z" fill="#fff" stroke="#e8e0d0"/>
+                <circle cx="60" cy="74" r="6" fill="#e9a58a"/>
+                <circle cx="49" cy="66" r="2.5" fill="#3a2a20"/><circle cx="71" cy="66" r="2.5" fill="#3a2a20"/>
+                <circle cx="44" cy="74" r="4" fill="#ee9a8c" opacity=".6"/><circle cx="76" cy="74" r="4" fill="#ee9a8c" opacity=".6"/>
+              </svg>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <footer class="site-footer">
+        <span>Made for the waiting, and the wonder.</span>
+        <span class="footer-spark" aria-hidden="true">✳</span>
+      </footer>
+    </main>
+  </body>
+</html>
