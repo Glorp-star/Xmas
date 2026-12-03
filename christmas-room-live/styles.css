@@ -172,6 +172,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .player-label { color: var(--mist); font-size: 11px; }
 .player-track strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .player-track strong.is-changing { animation: track-arrive .28s ease-out both; }
+.player-artist { overflow: hidden; color: var(--mist); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .player-count { color: var(--mist); font-size: 11px; }
 
 .player-controls { display: flex; align-items: center; gap: 7px; }

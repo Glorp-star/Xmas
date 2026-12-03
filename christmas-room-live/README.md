@@ -72,5 +72,5 @@ To swap in another clip, shrink it first so it loads fast, for example:
 ffmpeg -i your_clip.mp4 -an -vf scale=1920:-2 -c:v libx264 -crf 27 -movflags +faststart media/bg.mp4
 ```
 
-The mini-player streams the MP3 tracks in `media/music/`; `music.json` maps their filenames to
-the song titles shown in the player. Browsers may require a click before allowing audio playback.
+The mini-player streams the MP3 tracks in `media/music/`; `music.json` stores their titles and
+artists from the MP3 tags. Browsers may require a click before allowing audio playback.

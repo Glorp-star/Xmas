@@ -1,402 +1,502 @@
 [
   {
     "title": "1 Wish",
+    "artist": "Ava Max",
     "file": "1 Wish_spotdown.org.mp3"
   },
   {
     "title": "2000 Miles",
+    "artist": "Pretenders",
     "file": "2000 Miles_spotdown.org.mp3"
   },
   {
     "title": "All I Want for Christmas Is You",
+    "artist": "VICTORIA, Aleksander Dębicz",
     "file": "All I Want for Christmas Is You_spotdown.org (1).mp3"
   },
   {
     "title": "All I Want for Christmas Is You",
+    "artist": "Mariah Carey",
     "file": "All I Want for Christmas Is You_spotdown.org.mp3"
   },
   {
     "title": "Another Year",
+    "artist": "James Blunt",
     "file": "Another Year_spotdown.org.mp3"
   },
   {
     "title": "Baby It's Cold Outside (with Michael Bublé)",
+    "artist": "Idina Menzel, Michael Bublé",
     "file": "Baby It's Cold Outside (with Michael Bublé)_spotdown.org.mp3"
   },
   {
     "title": "Baby, It's Cold Outside (feat. Meghan Trainor)",
+    "artist": "Brett Eldredge, Meghan Trainor",
     "file": "Baby, It's Cold Outside (feat. Meghan Trainor)_spotdown.org.mp3"
   },
   {
     "title": "Believe",
+    "artist": "Josh Groban",
     "file": "Believe_spotdown.org.mp3"
   },
   {
     "title": "Blue Christmas",
+    "artist": "Elvis Presley",
     "file": "Blue Christmas_spotdown.org.mp3"
   },
   {
     "title": "Carol of the Bells",
+    "artist": "George Winston",
     "file": "Carol of the Bells_spotdown.org.mp3"
   },
   {
     "title": "Christmas (Baby Please Come Home)",
+    "artist": "Michael Bublé",
     "file": "Christmas (Baby Please Come Home)_spotdown.org.mp3"
   },
   {
     "title": "Christmas (Baby, Please Come Home)",
+    "artist": "Cher, Darlene Love",
     "file": "Christmas (Baby, Please Come Home)_spotdown.org.mp3"
   },
   {
-    "title": "Christmas Eve _ Sarajevo 12_24 - Instrumental",
+    "title": "Christmas Eve / Sarajevo 12/24 - Instrumental",
+    "artist": "Trans-Siberian Orchestra",
     "file": "Christmas Eve _ Sarajevo 12_24 - Instrumental_spotdown.org.mp3"
   },
   {
     "title": "Christmas in New England",
+    "artist": "Ryan Peter Murphy",
     "file": "Christmas in New England_spotdown.org.mp3"
   },
   {
     "title": "Christmas Lights",
+    "artist": "Coldplay",
     "file": "Christmas Lights_spotdown.org.mp3"
   },
   {
-    "title": "Christmas Saves the Year",
+    "title": "Christmas Saves The Year",
+    "artist": "Twenty One Pilots",
     "file": "Christmas Saves the Year_spotdown.org.mp3"
   },
   {
     "title": "Christmas Without You",
+    "artist": "Ava Max",
     "file": "Christmas Without You_spotdown.org.mp3"
   },
   {
     "title": "Cuddle Up, Cozy Down Christmas",
+    "artist": "Dolly Parton, Michael Bublé",
     "file": "Cuddle Up, Cozy Down Christmas_spotdown.org.mp3"
   },
   {
     "title": "Deck The Halls",
+    "artist": "Nat King Cole",
     "file": "Deck The Halls_spotdown.org.mp3"
   },
   {
     "title": "DJ Play A Christmas Song",
+    "artist": "Cher",
     "file": "DJ Play A Christmas Song_spotdown.org.mp3"
   },
   {
-    "title": "Do You Hear What I Hear_ - Remastered 2006",
+    "title": "Do You Hear What I Hear? - Remastered 2006",
+    "artist": "Bing Crosby",
     "file": "Do You Hear What I Hear_ - Remastered 2006_spotdown.org.mp3"
   },
   {
     "title": "Driving Home for Christmas - Spotify Singles Holiday",
+    "artist": "Dasha",
     "file": "Driving Home for Christmas - Spotify Singles Holiday_spotdown.org.mp3"
   },
   {
     "title": "Driving Home for Christmas",
+    "artist": "Chris Rea",
     "file": "Driving Home for Christmas_spotdown.org.mp3"
   },
   {
     "title": "Everybody’s Home For Christmas",
+    "artist": "Lea Heart",
     "file": "Everybody’s Home For Christmas_spotdown.org.mp3"
   },
   {
     "title": "Fairytale of New York (feat. Kirsty MacColl)",
+    "artist": "The Pogues, Kirsty MacColl",
     "file": "Fairytale of New York (feat. Kirsty MacColl)_spotdown.org.mp3"
   },
   {
     "title": "Feliz Navidad",
+    "artist": "José Feliciano",
     "file": "Feliz Navidad_spotdown.org (1).mp3"
   },
   {
     "title": "Feliz Navidad",
+    "artist": "The Tenors",
     "file": "Feliz Navidad_spotdown.org.mp3"
   },
   {
     "title": "Hallelujah",
+    "artist": "Pentatonix",
     "file": "Hallelujah_spotdown.org.mp3"
   },
   {
     "title": "Happy Xmas (War Is Over) - Remastered 2010",
+    "artist": "John Lennon, The Harlem Community Choir, The Plastic Ono Band, Yoko Ono",
     "file": "Happy Xmas (War Is Over) - Remastered 2010_spotdown.org.mp3"
   },
   {
     "title": "Have Yourself a Merry Little Christmas",
+    "artist": "Michael Bublé",
     "file": "Have Yourself a Merry Little Christmas_spotdown.org.mp3"
   },
   {
     "title": "Here Comes Santa Claus (Right Down Santa Claus Lane) - 1947 Version",
+    "artist": "Gene Autry",
     "file": "Here Comes Santa Claus (Right Down Santa Claus Lane) - 1947 Version_spotdown.org.mp3"
   },
   {
     "title": "Holiday Road - Spotify Singles Holiday",
+    "artist": "Kesha",
     "file": "Holiday Road - Spotify Singles Holiday_spotdown.org.mp3"
   },
   {
     "title": "Holly Jolly Christmas",
+    "artist": "Michael Bublé",
     "file": "Holly Jolly Christmas_spotdown.org.mp3"
   },
   {
     "title": "I Saw Mommy Kissing Santa Claus",
+    "artist": "The Jackson 5",
     "file": "I Saw Mommy Kissing Santa Claus_spotdown.org.mp3"
   },
   {
     "title": "I Wish It Could Be Christmas Everyday - 2006 Remaster",
+    "artist": "Wizzard",
     "file": "I Wish It Could Be Christmas Everyday - 2006 Remaster_spotdown.org.mp3"
   },
   {
     "title": "I'll Be Home for Christmas",
+    "artist": "Michael Bublé",
     "file": "I'll Be Home for Christmas_spotdown.org.mp3"
   },
   {
+    "title": "I've Got My Love to Keep Me Warm",
+    "artist": "The Tenors",
+    "file": "I've Got My Love to Keep Me Warm_spotdown.org.mp3"
+  },
+  {
     "title": "It's Beginning to Look a Lot like Christmas",
+    "artist": "Michael Bublé",
     "file": "It's Beginning to Look a Lot like Christmas_spotdown.org.mp3"
   },
   {
     "title": "It's the Most Wonderful Time of the Year",
+    "artist": "Andy Williams",
     "file": "It's the Most Wonderful Time of the Year_spotdown.org.mp3"
   },
   {
-    "title": "I've Got My Love to Keep Me Warm",
-    "file": "I've Got My Love to Keep Me Warm_spotdown.org.mp3"
-  },
-  {
     "title": "Jingle Bell Rock",
+    "artist": "Blake Shelton",
     "file": "Jingle Bell Rock_spotdown.org (1).mp3"
   },
   {
     "title": "Jingle Bell Rock",
+    "artist": "Bobby Helms",
     "file": "Jingle Bell Rock_spotdown.org.mp3"
   },
   {
     "title": "Jingle Bells",
+    "artist": "Frank Sinatra",
     "file": "Jingle Bells_spotdown.org.mp3"
   },
   {
     "title": "Joy To The World",
+    "artist": "Nat King Cole",
     "file": "Joy To The World_spotdown.org.mp3"
   },
   {
     "title": "Last Christmas",
+    "artist": "Wham!",
     "file": "Last Christmas_spotdown.org.mp3"
   },
   {
     "title": "Let It Snow! Let It Snow! Let It Snow!",
+    "artist": "Dean Martin",
     "file": "Let It Snow! Let It Snow! Let It Snow!_spotdown.org.mp3"
   },
   {
     "title": "Lonely This Christmas",
+    "artist": "Mud",
     "file": "Lonely This Christmas_spotdown.org.mp3"
   },
   {
-    "title": "Mary's Boy Child _ Oh My Lord",
+    "title": "Mary's Boy Child / Oh My Lord",
+    "artist": "Boney M.",
     "file": "Mary's Boy Child _ Oh My Lord_spotdown.org.mp3"
   },
   {
     "title": "Maybe This Christmas",
+    "artist": "Michael Bublé, Carly Pearce",
     "file": "Maybe This Christmas_spotdown.org.mp3"
   },
   {
-    "title": "Merry Christmas Darling",
+    "title": "merry christmas darling",
+    "artist": "Christina Perri",
     "file": "Merry Christmas Darling_spotdown.org.mp3"
   },
   {
     "title": "Merry Christmas Everyone",
+    "artist": "Shakin' Stevens",
     "file": "Merry Christmas Everyone_spotdown.org.mp3"
   },
   {
     "title": "Merry Christmas, Happy Holidays",
+    "artist": "*NSYNC",
     "file": "Merry Christmas, Happy Holidays_spotdown.org.mp3"
   },
   {
     "title": "Merry Christmas",
+    "artist": "Ed Sheeran, Elton John",
     "file": "Merry Christmas_spotdown.org.mp3"
   },
   {
     "title": "Merry Xmas Everybody",
+    "artist": "Slade",
     "file": "Merry Xmas Everybody_spotdown.org (1).mp3"
   },
   {
     "title": "Merry Xmas Everybody",
+    "artist": "Anne-Marie",
     "file": "Merry Xmas Everybody_spotdown.org.mp3"
   },
   {
     "title": "Mistletoe and Wine",
+    "artist": "Cliff Richard",
     "file": "Mistletoe and Wine_spotdown.org.mp3"
   },
   {
     "title": "Mistletoe",
+    "artist": "Justin Bieber",
     "file": "Mistletoe_spotdown.org.mp3"
   },
   {
     "title": "Navidad, Navidad",
+    "artist": "Luis Miguel",
     "file": "Navidad, Navidad_spotdown.org.mp3"
   },
   {
     "title": "O Holy Night - Spotify Singles Holiday",
+    "artist": "Ravyn Lenae",
     "file": "O Holy Night - Spotify Singles Holiday_spotdown.org.mp3"
   },
   {
     "title": "O Holy Night",
+    "artist": "Josh Groban",
     "file": "O Holy Night_spotdown.org.mp3"
   },
   {
     "title": "Officially Christmas",
+    "artist": "Dan + Shay",
     "file": "Officially Christmas_spotdown.org.mp3"
   },
   {
     "title": "oíche chiúin (silent night)",
+    "artist": "amy michelle",
     "file": "oíche chiúin (silent night)_spotdown.org.mp3"
   },
   {
     "title": "Please Come Home for Christmas - 2013 Remaster",
+    "artist": "Eagles",
     "file": "Please Come Home for Christmas - 2013 Remaster_spotdown.org.mp3"
   },
   {
     "title": "Pure Imagination",
+    "artist": "Griff",
     "file": "Pure Imagination_spotdown.org.mp3"
   },
   {
-    "title": "Rockin' Around the Christmas Tree - Rerecorded Version",
+    "title": "Rockin' Around the Christmas Tree - Re-Recorded Version",
+    "artist": "Brenda Lee",
     "file": "Rockin' Around the Christmas Tree - Rerecorded Version_spotdown.org.mp3"
   },
   {
     "title": "Run Rudolph Run",
+    "artist": "Chuck Berry",
     "file": "Run Rudolph Run_spotdown.org.mp3"
   },
   {
     "title": "Santa Baby",
+    "artist": "Kylie Minogue",
     "file": "Santa Baby_spotdown.org.mp3"
   },
   {
     "title": "Santa Claus Is Coming to Town (feat. Frank Sinatra)",
+    "artist": "Kylie Minogue, Frank Sinatra",
     "file": "Santa Claus Is Coming to Town (feat. Frank Sinatra)_spotdown.org.mp3"
   },
   {
     "title": "Santa Tell Me",
+    "artist": "Ariana Grande",
     "file": "Santa Tell Me_spotdown.org.mp3"
   },
   {
-    "title": "Santa, Can’t You Hear Me",
-    "file": "Santa, Can’t You Hear Me_spotdown.org.mp3"
-  },
-  {
     "title": "Santa's Coming for Us",
+    "artist": "Sia",
     "file": "Santa's Coming for Us_spotdown.org.mp3"
   },
   {
+    "title": "Santa, Can’t You Hear Me",
+    "artist": "Kelly Clarkson, Ariana Grande",
+    "file": "Santa, Can’t You Hear Me_spotdown.org.mp3"
+  },
+  {
     "title": "Silent Night",
+    "artist": "Michael Bublé",
     "file": "Silent Night_spotdown.org (1).mp3"
   },
   {
     "title": "Silent Night",
+    "artist": "Teddy Swims",
     "file": "Silent Night_spotdown.org.mp3"
   },
   {
     "title": "Sleigh Ride",
+    "artist": "The Ronettes",
     "file": "Sleigh Ride_spotdown.org.mp3"
   },
   {
     "title": "Snowman",
+    "artist": "Sia",
     "file": "Snowman_spotdown.org.mp3"
   },
   {
     "title": "Somewhere Only We Know",
+    "artist": "Lily Allen",
     "file": "Somewhere Only We Know_spotdown.org.mp3"
   },
   {
     "title": "Stay Another Day",
+    "artist": "East 17",
     "file": "Stay Another Day_spotdown.org.mp3"
   },
   {
     "title": "Take Me Home For Christmas",
+    "artist": "Dan + Shay",
     "file": "Take Me Home For Christmas_spotdown.org.mp3"
   },
   {
     "title": "The Christmas Song (Merry Christmas To You)",
+    "artist": "Nat King Cole",
     "file": "The Christmas Song (Merry Christmas To You)_spotdown.org.mp3"
   },
   {
     "title": "The First Noël (with Faith Hill)",
+    "artist": "Josh Groban, Faith Hill",
     "file": "The First Noël (with Faith Hill)_spotdown.org.mp3"
   },
   {
     "title": "The Little Drummer Boy - Remastered 2006",
+    "artist": "Bing Crosby",
     "file": "The Little Drummer Boy - Remastered 2006_spotdown.org.mp3"
   },
   {
     "title": "The Power of Love",
+    "artist": "Gabrielle Aplin",
     "file": "The Power of Love_spotdown.org.mp3"
   },
   {
     "title": "This Christmas",
+    "artist": "Donny Hathaway",
     "file": "This Christmas_spotdown.org.mp3"
   },
   {
     "title": "This Time of Year",
+    "artist": "Gasolina",
     "file": "This Time of Year_spotdown.org (1).mp3"
   },
   {
     "title": "This Time of Year",
+    "artist": "Kylie Minogue",
     "file": "This Time of Year_spotdown.org.mp3"
   },
   {
     "title": "Together This Christmas",
+    "artist": "Maisie Peters",
     "file": "Together This Christmas_spotdown.org.mp3"
   },
   {
     "title": "Under The Mistletoe - Bonus Track",
+    "artist": "Kelly Clarkson, Brett Eldredge",
     "file": "Under The Mistletoe - Bonus Track_spotdown.org.mp3"
   },
   {
     "title": "Under the Tree (from “That Christmas”)",
+    "artist": "Ed Sheeran",
     "file": "Under the Tree (from “That Christmas”)_spotdown.org.mp3"
   },
   {
     "title": "Underneath the Tree",
+    "artist": "Kelly Clarkson",
     "file": "Underneath the Tree_spotdown.org.mp3"
   },
   {
     "title": "What Christmas Means To Me (with Stevie Wonder)",
+    "artist": "Cher, Stevie Wonder",
     "file": "What Christmas Means To Me (with Stevie Wonder)_spotdown.org.mp3"
   },
   {
-    "title": "What If I Call (Merry Christmas, i miss you)",
+    "title": "Merry Christmas, i miss you",
+    "artist": "Alex Crichton",
     "file": "What If I Call (Merry Christmas, i miss you)_spotdown.org.mp3"
   },
   {
-    "title": "Where Are You Christmas - From _Dr. Seuss' How The Grinch Stole Christmas_ Soundtrack",
+    "title": "Where Are You Christmas - From \"Dr. Seuss' How The Grinch Stole Christmas\" Soundtrack",
+    "artist": "Faith Hill",
     "file": "Where Are You Christmas - From _Dr. Seuss' How The Grinch Stole Christmas_ Soundtrack_spotdown.org.mp3"
   },
   {
     "title": "White Christmas",
+    "artist": "Say Now",
     "file": "White Christmas_spotdown.org (1).mp3"
   },
   {
     "title": "White Christmas",
+    "artist": "The Drifters",
     "file": "White Christmas_spotdown.org.mp3"
   },
   {
     "title": "Who Would Imagine A King",
+    "artist": "Budjerah",
     "file": "Who Would Imagine A King_spotdown.org.mp3"
   },
   {
     "title": "Winter Wonderland",
+    "artist": "Michael Bublé",
     "file": "Winter Wonderland_spotdown.org.mp3"
   },
   {
     "title": "Wonderful Christmastime (feat. Paul McCartney)",
+    "artist": "Straight No Chaser, Paul McCartney",
     "file": "Wonderful Christmastime (feat. Paul McCartney)_spotdown.org.mp3"
   },
   {
     "title": "XMAS",
+    "artist": "Kylie Minogue",
     "file": "XMAS_spotdown.org.mp3"
   },
   {
     "title": "You Make It Feel Like Christmas (feat. Blake Shelton)",
+    "artist": "Gwen Stefani, Blake Shelton",
     "file": "You Make It Feel Like Christmas (feat. Blake Shelton)_spotdown.org.mp3"
   },
   {
-    "title": "You’re Christmas To Me",
-    "file": "You’re Christmas To Me_spotdown.org.mp3"
+    "title": "You're A Mean One, Mr. Grinch",
+    "artist": "Thurl Ravenscroft",
+    "file": "You're A Mean One, Mr. Grinch_spotdown.org.mp3"
   },
   {
-    "title": "You're A Mean One, Mr. Grinch",
-    "file": "You're A Mean One, Mr. Grinch_spotdown.org.mp3"
+    "title": "You’re Christmas To Me",
+    "artist": "Sam Ryder",
+    "file": "You’re Christmas To Me_spotdown.org.mp3"
   }
 ]

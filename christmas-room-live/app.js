@@ -13,6 +13,7 @@ const els = {
   sky: $("#sky"),
   musicPlayer: $("#music-player"),
   musicTitle: $("#music-title"),
+  musicArtist: $("#music-artist"),
   musicCount: $("#music-count"),
   musicToggle: $("#music-toggle"),
   musicPrevious: $("#music-previous"),
@@ -464,6 +465,7 @@ function selectTrack(index, autoplay) {
   els.musicTitle.classList.remove("is-changing");
   void els.musicTitle.offsetWidth;
   els.musicTitle.classList.add("is-changing");
+  els.musicArtist.textContent = track.artist || "Artist unavailable";
   els.musicCount.textContent = `${currentTrack + 1} of ${musicTracks.length}`;
   els.musicSeek.value = "0";
   els.musicSeek.max = "0";
@@ -490,6 +492,7 @@ function loadMusicPlayer() {
     .then(tracks => {
       if (!Array.isArray(tracks) || tracks.length === 0 || tracks.some(track =>
         !track || typeof track.title !== "string" || !track.title.trim() ||
+        typeof track.artist !== "string" || !track.artist.trim() ||
         typeof track.file !== "string" || !/\.mp3$/i.test(track.file) ||
         track.file !== track.file.split(/[\\/]/).pop()
       )) {
