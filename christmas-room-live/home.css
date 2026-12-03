@@ -175,4 +175,9 @@ body.has-video .landscape, body.has-video .aurora, body.has-video .moon { opacit
 /* ---------- countdown page: no scrolling, clean header ---------- */
 body.home:not(.is-christmas) { overflow: hidden; }
 body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-height: 0; }
+.home .page-shell { padding-bottom: 120px; }
 .header-tools { margin-left: auto; }
+
+@media (max-width: 600px) {
+  .home .page-shell { padding-bottom: 140px; }
+}

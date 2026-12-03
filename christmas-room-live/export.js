@@ -10,6 +10,15 @@ fs.mkdirSync(path.join(out, "media"), { recursive: true });
 
 for (const file of ["index.html", "styles.css", "home.css", "app.js"]) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
 for (const file of ["bg.mp4", "poster.jpg", "music.mp3"]) fs.copyFileSync(path.join(__dirname, "media", file), path.join(out, "media", file));
+fs.copyFileSync(path.join(__dirname, "music.json"), path.join(out, "music.json"));
+const musicSource = path.join(__dirname, "media", "music");
+const musicOutput = path.join(out, "media", "music");
+fs.mkdirSync(musicOutput, { recursive: true });
+for (const entry of fs.readdirSync(musicSource, { withFileTypes: true })) {
+  if (entry.isFile() && /\.mp3$/i.test(entry.name)) {
+    fs.copyFileSync(path.join(musicSource, entry.name), path.join(musicOutput, entry.name));
+  }
+}
 
 const settings = readSettings();
 fs.writeFileSync(path.join(out, "settings.json"), `${JSON.stringify(settings, null, 2)}\n`);

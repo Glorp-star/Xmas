@@ -5,6 +5,7 @@ const path = require("node:path");
 
 const port = Number(process.env.PORT) || 3000;
 const publicDirectory = __dirname;
+const musicDirectory = path.join(publicDirectory, "media", "music");
 const dataDirectory = process.env.DATA_DIR || path.join(__dirname, "data");
 const mongoUri = process.env.MONGODB_URI || "";
 const settingsFile = path.join(dataDirectory, "site-settings.json");
@@ -318,6 +319,23 @@ function parsePhotos(value) {
   });
 }
 
+function serveMedia(request, response, pathname) {
+  serveMediaFile(request, response, path.join(publicDirectory, pathname.slice(1)), mediaTypes[pathname]);
+}
+
+function serveMusic(request, response, pathname) {
+  let name;
+  try {
+    name = decodeURIComponent(pathname.slice("/media/music/".length));
+  } catch {
+    return send(response, 404, "Not found.");
+  }
+  if (!name || path.basename(name) !== name || !/\.mp3$/i.test(name)) {
+    return send(response, 404, "Not found.");
+  }
+  serveMediaFile(request, response, path.join(musicDirectory, name), "audio/mpeg");
+}
+
 async function removeUnusedPhotos(settings) {
   const used = new Set(settings.photos.map(photo => photo.src.slice("/photos/".length)));
   // Only sweep photos older than an hour so one uploaded but not yet saved is safe.
@@ -389,14 +407,13 @@ const mediaTypes = {
   "/media/music.mp3": "audio/mpeg"
 };
 
-function serveMedia(request, response, pathname) {
-  const file = path.join(publicDirectory, pathname.slice(1));
+function serveMediaFile(request, response, file, contentType) {
   fs.stat(file, (error, stat) => {
     if (error || !stat.isFile()) return send(response, 404, "Not found.");
     const size = stat.size;
     const headers = {
       ...SECURITY_HEADERS,
-      "Content-Type": mediaTypes[pathname],
+      "Content-Type": contentType,
       "Accept-Ranges": "bytes",
       "Cache-Control": "public, max-age=3600"
     };
@@ -438,6 +455,7 @@ function serveMedia(request, response, pathname) {
 
 const files = {
   "/index.html": "text/html; charset=utf-8",
+  "/music.json": "application/json; charset=utf-8",
   "/dev.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/home.css": "text/css; charset=utf-8",
@@ -555,6 +573,11 @@ const server = http.createServer(async (request, response) => {
 
   if (mediaTypes[pathname] && (request.method === "GET" || request.method === "HEAD")) {
     serveMedia(request, response, pathname);
+    return;
+  }
+
+  if (pathname.startsWith("/media/music/") && (request.method === "GET" || request.method === "HEAD")) {
+    serveMusic(request, response, pathname);
     return;
   }
 

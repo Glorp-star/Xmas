@@ -72,5 +72,5 @@ To swap in another clip, shrink it first so it loads fast, for example:
 ffmpeg -i your_clip.mp4 -an -vf scale=1920:-2 -c:v libx264 -crf 27 -movflags +faststart media/bg.mp4
 ```
 
-Background music is served from `media/music.mp3`. Visitors can adjust its volume with the
-volume slider; browsers may require a click before allowing audio playback.
+The mini-player streams the MP3 tracks in `media/music/`; `music.json` maps their filenames to
+the song titles shown in the player. Browsers may require a click before allowing audio playback.

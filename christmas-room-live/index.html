@@ -14,7 +14,7 @@
     <script src="/app.js" defer></script>
   </head>
   <body class="home">
-    <audio id="background-music" src="/media/music.mp3" autoplay loop preload="metadata"></audio>
+    <audio id="background-music" preload="none"></audio>
     <div class="video-bg" id="video-bg" aria-hidden="true"><div id="yt-player"></div></div>
     <div class="video-veil" aria-hidden="true"></div>
 
@@ -25,11 +25,6 @@
     <main class="page-shell">
       <header class="site-header">
         <div class="header-tools">
-          <button class="tool-button" id="music-button" type="button" aria-pressed="false">Play music</button>
-          <label class="volume-control">
-            <span>Volume</span>
-            <input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.5">
-          </label>
           <button class="tool-button" id="share-button" type="button">Share</button>
         </div>
       </header>
@@ -100,5 +95,30 @@
         </article>
       </section>
     </main>
+
+    <section class="mini-player" id="music-player" aria-label="Music player" hidden>
+      <div class="player-top">
+        <div class="player-track">
+          <span class="player-label">Now playing</span>
+          <strong id="music-title">Loading songs…</strong>
+          <span class="player-count" id="music-count"></span>
+        </div>
+        <div class="player-controls">
+          <button class="player-button" id="music-previous" type="button" aria-label="Previous track" title="Previous track" disabled>Back</button>
+          <button class="player-button player-play" id="music-toggle" type="button" aria-label="Play music" aria-pressed="false" disabled>Play</button>
+          <button class="player-button" id="music-next" type="button" aria-label="Next track" title="Next track" disabled>Next</button>
+        </div>
+        <label class="player-volume">
+          <span>Volume</span>
+          <input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="Music volume" disabled>
+        </label>
+      </div>
+      <div class="player-timeline">
+        <time id="music-current">0:00</time>
+        <input id="music-seek" type="range" min="0" max="0" step="1" value="0" aria-label="Seek through song" disabled>
+        <time id="music-duration">0:00</time>
+      </div>
+      <p class="player-status" id="music-status" aria-live="polite"></p>
+    </section>
   </body>
 </html>
