@@ -139,6 +139,10 @@ body.is-christmas .site-header { border-color: transparent; }
   .holly { width: 48px; top: 22px; left: 22px; }
   .sep { display: none; }
   .countdown { gap: 10px; }
+  .home .countdown { width: 100%; flex-direction: row; align-items: flex-start; justify-content: center; flex-wrap: nowrap; gap: clamp(4px, 1.8vw, 8px); }
+  .home .unit { flex: 1 1 0; min-width: 0; padding: 12px 4px; border-radius: 14px; }
+  .home .unit .time-value { font-size: clamp(30px, 10vw, 44px); }
+  .home .unit .time-label { font-size: clamp(10px, 3.1vw, 13px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .letter-body p { opacity: 1; }

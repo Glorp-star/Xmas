@@ -139,12 +139,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   width: min(920px, calc(100% - 32px));
   padding: 14px 18px 12px;
   transform: translateX(-50%);
-  border: 1px solid rgba(215, 231, 231, .2);
+  border: 1px solid rgba(215, 231, 231, .22);
   border-radius: 14px;
-  background: rgba(8, 24, 36, .94);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, .34);
+  background:
+    radial-gradient(ellipse at 18% 0%, rgba(239, 201, 121, .12), transparent 44%),
+    linear-gradient(140deg, rgba(21, 51, 67, .72), rgba(7, 22, 34, .6));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .1) inset, 0 12px 40px rgba(0, 0, 0, .3);
   color: var(--snow);
-  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  backdrop-filter: blur(20px) saturate(135%);
+  animation: player-arrive .4s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes player-arrive {
+  from { opacity: 0; transform: translate(-50%, 12px) scale(.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes track-arrive {
+  from { opacity: .35; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }
 
 .player-top {
@@ -157,6 +171,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .player-track { display: grid; min-width: 0; gap: 3px; }
 .player-label { color: var(--mist); font-size: 11px; }
 .player-track strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.player-track strong.is-changing { animation: track-arrive .28s ease-out both; }
 .player-count { color: var(--mist); font-size: 11px; }
 
 .player-controls { display: flex; align-items: center; gap: 7px; }
@@ -167,16 +182,23 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(12, 28, 42, .62);
+  background: rgba(12, 28, 42, .38);
   color: var(--mist);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
 }
 
-.player-button:hover { border-color: rgba(239, 201, 121, .55); color: var(--snow); }
+.player-button:hover { transform: translateY(-1px); border-color: rgba(239, 201, 121, .55); background: rgba(239, 201, 121, .1); color: var(--snow); }
+.player-button:active { transform: scale(.96); }
 .player-button:disabled { cursor: not-allowed; opacity: .5; }
 .player-play { border-color: rgba(239, 201, 121, .55); color: var(--gold); }
+.mini-player.is-playing .player-play { animation: playing-glow 2.8s ease-in-out infinite; }
+
+@keyframes playing-glow {
+  50% { box-shadow: 0 0 0 4px rgba(239, 201, 121, .12); }
+}
 
 .player-volume { display: inline-flex; align-items: center; gap: 8px; color: var(--mist); font-size: 12px; }
 .player-volume input { width: 88px; margin: 0; accent-color: var(--gold); cursor: pointer; }

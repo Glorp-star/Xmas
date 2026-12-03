@@ -451,6 +451,7 @@ function setMusicPlaying(isPlaying) {
   els.musicToggle.textContent = isPlaying ? "Pause" : "Play";
   els.musicToggle.setAttribute("aria-label", isPlaying ? "Pause music" : "Play music");
   els.musicToggle.setAttribute("aria-pressed", String(isPlaying));
+  els.musicPlayer.classList.toggle("is-playing", isPlaying);
 }
 
 function selectTrack(index, autoplay) {
@@ -460,6 +461,9 @@ function selectTrack(index, autoplay) {
   backgroundMusic.src = `/media/music/${encodeURIComponent(track.file)}`;
   backgroundMusic.load();
   els.musicTitle.textContent = track.title;
+  els.musicTitle.classList.remove("is-changing");
+  void els.musicTitle.offsetWidth;
+  els.musicTitle.classList.add("is-changing");
   els.musicCount.textContent = `${currentTrack + 1} of ${musicTracks.length}`;
   els.musicSeek.value = "0";
   els.musicSeek.max = "0";
