@@ -600,9 +600,44 @@ const server = http.createServer(async (request, response) => {
   serveFile(request, response, pathname);
 });
 
+function startRenderKeepAlive() {
+  const externalUrl = process.env.RENDER_EXTERNAL_URL;
+  if (!externalUrl) return;
+
+  let healthUrl;
+  try {
+    healthUrl = new URL("/healthz", externalUrl);
+  } catch (error) {
+    console.error("Could not start Render keep-alive:", error.message);
+    return;
+  }
+  let requestInFlight = false;
+  const timer = setInterval(async () => {
+    if (requestInFlight) return;
+    requestInFlight = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+
+    try {
+      const response = await fetch(healthUrl, { signal: controller.signal });
+      if (!response.ok) throw new Error(`Health check returned HTTP ${response.status}.`);
+      await response.text();
+    } catch (error) {
+      console.error("Render keep-alive request failed:", error.message);
+    } finally {
+      clearTimeout(timeout);
+      requestInFlight = false;
+    }
+  }, 60000);
+
+  timer.unref();
+  console.log(`Render keep-alive enabled; pinging ${healthUrl.pathname} every 60 seconds.`);
+}
+
 if (require.main === module) {
   server.listen(port, () => {
     console.log(`Christmas countdown listening on http://localhost:${port} (${mongoUri ? "saving to MongoDB" : "saving to files"})`);
+    startRenderKeepAlive();
     if (!process.env.DEV_PASSWORD) {
       console.warn("Admin is disabled until DEV_PASSWORD is set.");
     }
