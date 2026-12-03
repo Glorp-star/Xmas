@@ -12,6 +12,8 @@ const els = {
   shareButton: $("#share-button"),
   sky: $("#sky"),
   musicPlayer: $("#music-player"),
+  musicCollapse: $("#music-collapse"),
+  musicReopen: $("#music-reopen"),
   musicTitle: $("#music-title"),
   musicArtist: $("#music-artist"),
   musicCount: $("#music-count"),
@@ -453,6 +455,14 @@ function setMusicPlaying(isPlaying) {
   els.musicToggle.setAttribute("aria-label", isPlaying ? "Pause music" : "Play music");
   els.musicToggle.setAttribute("aria-pressed", String(isPlaying));
   els.musicPlayer.classList.toggle("is-playing", isPlaying);
+  els.musicReopen.classList.toggle("is-playing", isPlaying);
+  els.musicReopen.setAttribute("aria-label", isPlaying ? "Open music player; music is playing" : "Open music player");
+}
+
+function setMusicPlayerOpen(isOpen) {
+  els.musicPlayer.hidden = !isOpen;
+  els.musicReopen.hidden = isOpen;
+  (isOpen ? els.musicCollapse : els.musicReopen).focus();
 }
 
 function selectTrack(index, autoplay) {
@@ -517,6 +527,9 @@ function loadMusicPlayer() {
       els.musicVolume.disabled = true;
     });
 }
+
+els.musicCollapse.addEventListener("click", () => setMusicPlayerOpen(false));
+els.musicReopen.addEventListener("click", () => setMusicPlayerOpen(true));
 
 els.musicToggle.addEventListener("click", () => {
   if (backgroundMusic.paused) {

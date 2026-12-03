@@ -169,7 +169,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 }
 
 .player-track { display: grid; min-width: 0; gap: 3px; }
+.player-label-row { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
 .player-label { color: var(--mist); font-size: 11px; }
+.player-collapse { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: rgba(12, 28, 42, .38); color: var(--mist); cursor: pointer; font: inherit; font-size: 18px; line-height: 1; transition: background-color .18s ease, color .18s ease, transform .18s ease; }
+.player-collapse:hover { transform: rotate(90deg); background: rgba(239, 201, 121, .12); color: var(--snow); }
 .player-track strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .player-track strong.is-changing { animation: track-arrive .28s ease-out both; }
 .player-artist { overflow: hidden; color: var(--mist); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
@@ -209,6 +212,42 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .player-timeline input:disabled { cursor: wait; }
 .player-status { margin: 6px 0 0; color: var(--gold); font-size: 11px; }
 .player-status:empty { display: none; }
+
+.music-reopen {
+  position: fixed;
+  z-index: 8;
+  right: 16px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid rgba(215, 231, 231, .22);
+  border-radius: 999px;
+  background:
+    radial-gradient(ellipse at 18% 0%, rgba(239, 201, 121, .12), transparent 44%),
+    linear-gradient(140deg, rgba(21, 51, 67, .72), rgba(7, 22, 34, .6));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .1) inset, 0 10px 28px rgba(0, 0, 0, .28);
+  color: var(--snow);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  backdrop-filter: blur(20px) saturate(135%);
+  animation: reopen-arrive .28s ease-out both;
+  transition: transform .18s ease, border-color .18s ease;
+}
+
+.music-reopen:hover { transform: translateY(-2px); border-color: rgba(239, 201, 121, .55); }
+.music-reopen-icon { color: var(--gold); font-size: 18px; line-height: 1; }
+.music-reopen-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mist); }
+.music-reopen.is-playing .music-reopen-dot { background: var(--gold); animation: playing-glow 2.8s ease-in-out infinite; }
+
+@keyframes reopen-arrive {
+  from { opacity: 0; transform: translateY(10px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
 
 /* ---------- hero ---------- */
 
@@ -612,6 +651,7 @@ h1, h2 {
 
 @media (max-width: 600px) {
   .mini-player { bottom: 10px; padding: 12px 13px 10px; }
+  .music-reopen { right: 10px; bottom: 10px; }
   .player-top { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
   .player-controls { gap: 5px; }
   .player-button { min-width: 40px; min-height: 36px; padding: 0 9px; }

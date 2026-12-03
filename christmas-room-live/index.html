@@ -99,7 +99,10 @@
     <section class="mini-player" id="music-player" aria-label="Music player" hidden>
       <div class="player-top">
         <div class="player-track">
-          <span class="player-label">Now playing</span>
+          <div class="player-label-row">
+            <span class="player-label">Now playing</span>
+            <button class="player-collapse" id="music-collapse" type="button" aria-label="Minimize music player" title="Minimize player">×</button>
+          </div>
           <strong id="music-title">Loading songs…</strong>
           <span class="player-artist" id="music-artist"></span>
           <span class="player-count" id="music-count"></span>
@@ -121,5 +124,10 @@
       </div>
       <p class="player-status" id="music-status" aria-live="polite"></p>
     </section>
+    <button class="music-reopen" id="music-reopen" type="button" aria-label="Open music player" aria-controls="music-player" hidden>
+      <span class="music-reopen-icon" aria-hidden="true">♪</span>
+      <span>Music</span>
+      <span class="music-reopen-dot" aria-hidden="true"></span>
+    </button>
   </body>
 </html>
