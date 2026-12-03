@@ -9,7 +9,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "media"), { recursive: true });
 
 for (const file of ["index.html", "styles.css", "home.css", "app.js"]) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
-for (const file of ["bg.mp4", "poster.jpg"]) fs.copyFileSync(path.join(__dirname, "media", file), path.join(out, "media", file));
+for (const file of ["bg.mp4", "poster.jpg", "music.mp3"]) fs.copyFileSync(path.join(__dirname, "media", file), path.join(out, "media", file));
 
 const settings = readSettings();
 fs.writeFileSync(path.join(out, "settings.json"), `${JSON.stringify(settings, null, 2)}\n`);

@@ -385,7 +385,8 @@ function readRequestBody(request) {
 
 const mediaTypes = {
   "/media/bg.mp4": "video/mp4",
-  "/media/poster.jpg": "image/jpeg"
+  "/media/poster.jpg": "image/jpeg",
+  "/media/music.mp3": "audio/mpeg"
 };
 
 function serveMedia(request, response, pathname) {
