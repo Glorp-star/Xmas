@@ -10,7 +10,9 @@ const els = {
   footnote: $("#countdown-footnote"),
   srStatus: $("#countdown-sr"),
   shareButton: $("#share-button"),
-  sky: $("#sky")
+  sky: $("#sky"),
+  musicButton: $("#music-button"),
+  musicVolume: $("#music-volume")
 };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -423,6 +425,36 @@ els.shareButton.addEventListener("click", async () => {
 });
 
 /* ---------- boot ---------- */
+
+const backgroundMusic = $("#background-music");
+backgroundMusic.volume = Number(els.musicVolume.value);
+
+els.musicVolume.addEventListener("input", () => {
+  backgroundMusic.volume = Number(els.musicVolume.value);
+});
+
+function setMusicButton(isPlaying) {
+  els.musicButton.textContent = isPlaying ? "Pause music" : "Play music";
+  els.musicButton.setAttribute("aria-pressed", String(isPlaying));
+}
+
+els.musicButton.addEventListener("click", () => {
+  if (backgroundMusic.paused) {
+    backgroundMusic.play()
+      .then(() => setMusicButton(true))
+      .catch(() => setMusicButton(false));
+  } else {
+    backgroundMusic.pause();
+    setMusicButton(false);
+  }
+});
+
+backgroundMusic.addEventListener("error", () => {
+  els.musicButton.disabled = true;
+  els.musicButton.textContent = "Music unavailable";
+});
+
+backgroundMusic.play().then(() => setMusicButton(true)).catch(() => setMusicButton(false));
 
 // The live server answers /api/settings; a static copy of the site reads /settings.json instead.
 function loadSettings() {

@@ -115,6 +115,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
 .header-tools { display: flex; gap: 10px; }
 
+.volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mist);
+  font-size: 12px;
+}
+
+.volume-control input {
+  width: 88px;
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
 .tool-button {
   min-height: 36px;
   padding: 0 16px;
@@ -519,6 +534,9 @@ h1, h2 {
 @media (max-width: 480px) {
   .page-shell, .admin-shell { width: calc(100% - 36px); }
   .wordmark { font-size: 13px; }
+  .header-tools { gap: 7px; }
+  .volume-control { gap: 5px; }
+  .volume-control input { width: 58px; }
   .tool-button { padding: 0 12px; }
   .countdown { flex-direction: column; align-items: flex-start; gap: 18px; }
   .time-small { padding: 0; border-left: 0; gap: 22px; }
