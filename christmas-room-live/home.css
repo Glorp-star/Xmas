@@ -60,7 +60,7 @@ body.home {
 .countdown-footnote { margin: 28px 0 0; color: #b8cbd0; font-size: 14px; }
 
 /* ---------- envelope: waits, shakes when clicked, opens, then the letter appears ---------- */
-.letter-scene { position: relative; z-index: 3; display: grid; place-items: center; min-height: calc(100dvh - 88px); padding: 24px 0 60px; }
+.letter-scene { position: relative; z-index: 3; display: grid; place-items: center; min-height: 100dvh; padding: 24px 0 60px; }
 .envelope {
   position: relative; width: min(400px, 86vw); aspect-ratio: 3 / 2; border: 0; background: none; padding: 0; cursor: pointer;
   perspective: 900px; -webkit-tap-highlight-color: transparent;
@@ -217,8 +217,6 @@ body.home {
 .letter .holiday-link { margin: 14px 0 0; color: #a8322e; border-color: #a8322e; }
 .letter .holiday-link:hover { background: rgba(168, 50, 46, .08); }
 
-body.is-christmas .site-header { border-color: transparent; }
-
 @media (max-width: 480px) {
   .letter-paper { padding: 44px 28px calc(28px + var(--letter-extra-space, 0px)); }
   .letter-tiktoks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); }
@@ -263,23 +261,6 @@ body.has-video .landscape, body.has-video .aurora, body.has-video .moon { opacit
 .sep { display: none; }
 .countdown { gap: clamp(8px, 1.6vw, 18px); }
 .stage h1 { text-shadow: 0 4px 40px rgba(6, 15, 26, .8); }
-.home .site-header {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.home .tool-button {
-  border-color: rgba(220, 244, 241, .25);
-  background: linear-gradient(145deg, rgba(220, 244, 241, .15), rgba(8, 24, 35, .42));
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 6px 18px rgba(0, 0, 0, .12);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
-  backdrop-filter: blur(12px) saturate(145%);
-  transition: transform .22s cubic-bezier(.2, .8, .2, 1), border-color .22s ease, color .22s ease, background-color .22s ease, box-shadow .22s ease;
-}
-.home .tool-button:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset, 0 10px 24px rgba(0, 0, 0, .2); }
-.home .tool-button:active { transform: translateY(0) scale(.97); }
 .home .stage > h1,
 .home .stage > .hero-note,
 .home .stage > .countdown-footnote { animation: frost-arrive .72s cubic-bezier(.2, .8, .2, 1) both; }
@@ -306,7 +287,7 @@ body.has-video .landscape, body.has-video .aurora, body.has-video .moon { opacit
 .video-bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .video-veil { background: linear-gradient(180deg, rgba(6, 15, 26, .6) 0%, rgba(6, 15, 26, .5) 45%, rgba(6, 15, 26, .78) 100%); }
 
-/* ---------- countdown page: no scrolling, clean header ---------- */
+/* ---------- countdown page: no scrolling ---------- */
 body.home:not(.is-christmas) { overflow: hidden; }
 body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-height: 0; }
 .home .page-shell { padding-bottom: 120px; }

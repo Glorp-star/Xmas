@@ -9,7 +9,6 @@ const els = {
   seconds: $("#seconds"),
   footnote: $("#countdown-footnote"),
   srStatus: $("#countdown-sr"),
-  shareButton: $("#share-button"),
   sky: $("#sky"),
   songRetry: $("#song-retry"),
   songStatus: $("#song-status")
@@ -579,24 +578,6 @@ function startCountdown(settings) {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
   }
 }
-
-/* ---------- share ---------- */
-
-els.shareButton.addEventListener("click", async () => {
-  const data = { title: "The Christmas room", text: "Counting down to Christmas with me.", url: window.location.origin };
-  try {
-    if (navigator.share) {
-      await navigator.share(data);
-      return;
-    }
-    await navigator.clipboard.writeText(data.url);
-    els.shareButton.textContent = "Link copied";
-  } catch (error) {
-    if (error.name === "AbortError") return;
-    els.shareButton.textContent = "Couldn’t copy";
-  }
-  window.setTimeout(() => { els.shareButton.textContent = "Share"; }, 2000);
-});
 
 /* ---------- boot ---------- */
 
