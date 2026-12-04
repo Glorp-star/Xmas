@@ -82,6 +82,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="christmas-song"[^>]*loop/);
   assert.match(indexHtml, /id="countdown"[^>]*hidden/);
   assert.match(indexHtml, /id="countdown-footnote"[^>]*hidden/);
+  assert.match(indexHtml, /id="gift-card-container"/);
+  assert.match(indexHtml, /src="\/gift-card\.js"/);
   assert.doesNotMatch(indexHtml, /id="share-button"/);
   assert.doesNotMatch(indexHtml, /id="music-player"|id="music-reopen"/);
 
@@ -99,6 +101,15 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(letterStyles, /\.letter-tiktok\s*\{[^}]*position:\s*relative/);
   assert.match(letterStyles, /\.letter-video-poster\s*\{/);
 
+  const giftCardScriptResponse = await fetch(`${baseUrl}/gift-card.js`);
+  assert.equal(giftCardScriptResponse.status, 200);
+  assert.match(giftCardScriptResponse.headers.get("content-type"), /javascript/);
+  assert.match(await giftCardScriptResponse.text(), /SCRATCH HERE/);
+
+  const giftCardImageResponse = await fetch(`${baseUrl}/media/starbucks-gift-card.webp`, { method: "HEAD" });
+  assert.equal(giftCardImageResponse.status, 200);
+  assert.match(giftCardImageResponse.headers.get("content-type"), /image\/webp/);
+
   const songResponse = await fetch(`${baseUrl}/media/music/Jingle%20Bells_spotdown.org.mp3`, { method: "HEAD" });
   assert.equal(songResponse.status, 200);
   assert.match(songResponse.headers.get("content-type"), /audio\/mpeg/);
@@ -106,6 +117,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const initialResponse = await fetch(`${baseUrl}/api/settings`);
   assert.equal(initialResponse.status, 200);
   const initialSettings = await initialResponse.json();
+  assert.equal(initialSettings.giftCardCode, "");
   assert.deepEqual(initialSettings.letterVideos, [{ type: "tiktok", id: legacyTikTokId }]);
   assert.equal(initialSettings.tiktoks, undefined);
 
@@ -145,6 +157,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
 
   const settingsToSave = {
     ...initialSettings,
+    giftCardCode: "TEST-GIFT-CODE-123",
     letterVideos: [
       ...initialSettings.letterVideos,
       { type: "upload", src: uploaded.src, name: "holiday.mp4" }
@@ -162,6 +175,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
 
   const savedSettingsResponse = await fetch(`${baseUrl}/api/settings`);
   const savedSettings = await savedSettingsResponse.json();
+  assert.equal(savedSettings.giftCardCode, "TEST-GIFT-CODE-123");
   assert.deepEqual(savedSettings.letterVideos, settingsToSave.letterVideos);
 });
 
@@ -183,10 +197,10 @@ test("static export includes referenced uploaded MP4s", () => {
     for (const file of ["server.js", "export.js"]) {
       fs.copyFileSync(path.join(__dirname, "..", file), path.join(exportDirectory, file));
     }
-    for (const file of ["index.html", "styles.css", "home.css", "letter-video-player.js", "app.js"]) {
+    for (const file of ["index.html", "styles.css", "home.css", "gift-card.js", "letter-video-player.js", "app.js"]) {
       fs.writeFileSync(path.join(exportDirectory, file), "");
     }
-    for (const file of ["bg.mp4", "poster.jpg"]) {
+    for (const file of ["bg.mp4", "poster.jpg", "starbucks-gift-card.webp"]) {
       fs.writeFileSync(path.join(exportDirectory, "media", file), "");
     }
     fs.writeFileSync(path.join(musicDirectory, "Jingle Bells_spotdown.org.mp3"), "test song bytes");
@@ -205,6 +219,8 @@ test("static export includes referenced uploaded MP4s", () => {
       fs.readFileSync(path.join(exportDirectory, "dist", "videos", videoName)),
       videoBytes
     );
+    assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "gift-card.js")), true);
+    assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "media", "starbucks-gift-card.webp")), true);
     assert.equal(
       fs.readFileSync(path.join(exportDirectory, "dist", "media", "music", "Jingle Bells_spotdown.org.mp3"), "utf8"),
       "test song bytes"

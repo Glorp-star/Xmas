@@ -20,7 +20,8 @@ const TEXT_LIMITS = {
   buttonLabel: 160,
   buttonUrl: 500,
   recipientName: 60,
-  backgroundVideo: 200
+  backgroundVideo: 200,
+  giftCardCode: 120
 };
 
 const MAX_PHOTOS = 12;
@@ -79,6 +80,7 @@ function defaultSettings() {
     afterMessage: "I have been watching from the workshop, and I could not be prouder of the kindness you showed this year.\n\nThe elves tell me you were helpful, thoughtful and brave. Keep it up, and leave a cookie out for the reindeer.\n\nWishing you a day filled with warmth, wonder, and the people you love.",
     buttonLabel: "",
     buttonUrl: "",
+    giftCardCode: "",
     letterVideos: [],
     letterExtraSpace: 0,
     photos: []
@@ -531,7 +533,8 @@ function readRequestBody(request) {
 
 const mediaTypes = {
   "/media/bg.mp4": "video/mp4",
-  "/media/poster.jpg": "image/jpeg"
+  "/media/poster.jpg": "image/jpeg",
+  "/media/starbucks-gift-card.webp": "image/webp"
 };
 
 function serveMediaFile(request, response, file, contentType) {
@@ -664,6 +667,7 @@ const files = {
   "/dev.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/home.css": "text/css; charset=utf-8",
+  "/gift-card.js": "text/javascript; charset=utf-8",
   "/letter-video-player.js": "text/javascript; charset=utf-8",
   "/app.js": "text/javascript; charset=utf-8",
   "/dev.js": "text/javascript; charset=utf-8"

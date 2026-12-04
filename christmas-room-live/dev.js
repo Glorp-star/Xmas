@@ -289,6 +289,8 @@ function renderPreview() {
       embeds.append(wrapper);
     }
     paper.append(embeds);
+    const giftCard = window.createGiftCardPreview(values.giftCardCode);
+    if (giftCard) paper.append(giftCard);
     if (values.buttonLabel && values.buttonUrl) paper.append(el("span", values.buttonLabel, "holiday-link"));
 
     const footer = el("div", "", "letter-foot");

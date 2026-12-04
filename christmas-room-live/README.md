@@ -34,6 +34,9 @@ playback. Reorder videos in the letter, and use the letter preview's **Resize le
 to add space. Drag the bottom handle or use its arrow keys, confirm the size, then save to publish.
 Photos can be placed on the countdown page or letter (with size and tilt controls). A live
 preview updates as you type, and `Ctrl/Cmd+S` saves.
+Add an optional Starbucks gift-card code in /dev to show a scratch-to-reveal card below the
+letter videos. The reveal is a fun interaction, not security: anyone with the public letter can
+get the code.
 
 At countdown zero, the site plays the local **Jingle Bells** track on loop. If a browser blocks
 autoplay, it shows a single button to start the song.
@@ -41,7 +44,7 @@ autoplay, it shows a single button to start the song.
 ## Deploying
 
 - Without MongoDB, settings and uploaded files live in `data/`; keep that folder on persistent storage.
-- With MongoDB, settings and photos are stored in their collections, and uploaded videos use GridFS.
+- With MongoDB, settings, photos, and the gift-card code are stored in the database, and uploaded videos use GridFS.
 - Set `DEV_PASSWORD` in your host's environment and serve over HTTPS.
 - Five wrong admin sign-ins from one address lock it out for a minute.
 - `/healthz` returns `ok` for uptime checks.

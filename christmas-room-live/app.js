@@ -462,6 +462,11 @@ function fillLetter(settings) {
     embeds.append(wrapper);
   }
 
+  const giftCardContainer = $("#gift-card-container");
+  giftCardContainer.replaceChildren();
+  const giftCard = window.createGiftCard(settings.giftCardCode);
+  if (giftCard) giftCardContainer.append(giftCard);
+
   const link = $("#after-link");
   if (settings.buttonLabel && settings.buttonUrl) {
     link.textContent = settings.buttonLabel;

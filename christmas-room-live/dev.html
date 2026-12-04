@@ -9,6 +9,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/home.css">
+    <script src="/gift-card.js" defer></script>
     <script src="/letter-video-player.js" defer></script>
     <script src="/dev.js" defer></script>
   </head>
@@ -104,6 +105,15 @@
             <small class="field-hint">Uploaded MP4s play directly with standard video controls, without TikTok’s like and comment buttons. Maximum 25 MB per video.</small>
             <p class="field-hint" id="video-status" role="status" aria-live="polite"></p>
             <div class="tiktok-list" id="letter-video-list"></div>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend>Gift card in the letter</legend>
+            <label class="field">
+              <span class="field-head"><span>Starbucks gift-card code</span><span class="counter" data-for="giftCardCode"></span></span>
+              <input name="giftCardCode" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Add the code for your gift">
+              <small>This code can be revealed by anyone who opens the public letter and scratches the card. Scratching is just for fun, not security. Leave this empty to hide the gift.</small>
+            </label>
           </fieldset>
 
           <fieldset class="settings-group">
