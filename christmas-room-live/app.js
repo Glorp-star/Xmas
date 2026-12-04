@@ -505,7 +505,7 @@ function fillLetter(settings) {
 
   const giftCardContainer = $("#gift-card-container");
   giftCardContainer.replaceChildren();
-  const giftCard = window.createGiftCard(settings.giftCardCode);
+  const giftCard = window.createGiftCard(settings.giftCardCode, settings.giftCardPin);
   if (giftCard) giftCardContainer.append(giftCard);
 
   const ornamentContainer = $("#memory-ornament-container");

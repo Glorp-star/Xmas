@@ -122,9 +122,13 @@
           <fieldset class="settings-group">
             <legend>Gift card in the letter</legend>
             <label class="field">
-              <span class="field-head"><span>Starbucks gift-card code</span><span class="counter" data-for="giftCardCode"></span></span>
-              <input name="giftCardCode" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Add the code for your gift">
-              <small>This code can be revealed by anyone who opens the public letter and scratches the card. Scratching is just for fun, not security. Leave this empty to hide the gift.</small>
+              <span class="field-head"><span>Starbucks card number</span><span class="counter" data-for="giftCardCode"></span></span>
+              <input name="giftCardCode" type="text" inputmode="numeric" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Add the card number">
+            </label>
+            <label class="field">
+              <span class="field-head"><span>Starbucks card PIN</span><span class="counter" data-for="giftCardPin"></span></span>
+              <input name="giftCardPin" type="text" inputmode="numeric" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Add the PIN">
+              <small>Each value has its own scratch-off area. Anyone who opens the public letter can reveal them, so scratching is just for fun, not security. Leave both empty to hide the gift.</small>
             </label>
           </fieldset>
 

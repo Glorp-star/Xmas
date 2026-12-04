@@ -8,8 +8,12 @@
     return element;
   }
 
-  function createGiftCardPreview(code) {
-    if (typeof code !== "string" || !code.trim()) return null;
+  function cleanSecret(value) {
+    return typeof value === "string" ? value.trim().replace(/\s+/g, "") : "";
+  }
+
+  function createGiftCardPreview(code, pin) {
+    if (!cleanSecret(code) && !cleanSecret(pin)) return null;
 
     const section = makeElement("section", "gift-present gift-present-preview");
     section.append(makeElement("h3", "gift-present-title", "A little treat for you"));
@@ -24,8 +28,12 @@
     return section;
   }
 
-  function createGiftCard(code) {
-    if (typeof code !== "string" || !code.trim()) return null;
+  function createGiftCard(code, pin) {
+    const secrets = [
+      { id: "number", label: "Card number", value: cleanSecret(code) },
+      { id: "pin", label: "PIN", value: cleanSecret(pin) }
+    ].filter(secret => secret.value);
+    if (!secrets.length) return null;
 
     const section = makeElement("section", "gift-present");
     section.append(makeElement("h3", "gift-present-title", "A little treat for you"));
@@ -63,14 +71,33 @@
     back.setAttribute("aria-hidden", "true");
     back.append(makeElement("span", "gift-card-back-brand", "STARBUCKS"));
     back.append(makeElement("span", "gift-card-back-message", "A warm little treat"));
-    const scratchArea = makeElement("div", "gift-card-scratch-area");
-    const codeOutput = makeElement("output", "gift-card-code", code.trim().replace(/\s+/g, ""));
-    codeOutput.setAttribute("aria-hidden", "true");
-    const scratchCanvas = makeElement("canvas", "gift-card-scratch");
-    scratchCanvas.setAttribute("role", "img");
-    scratchCanvas.setAttribute("aria-label", "Gift-card code is underneath. Rub away all of the silver foil to read it.");
-    scratchArea.append(codeOutput, scratchCanvas);
-    back.append(scratchArea);
+    const scratchFieldsContainer = makeElement("div", "gift-card-scratch-fields");
+    const scratchFields = secrets.map(secret => {
+      const field = makeElement("div", `gift-card-secret gift-card-secret-${secret.id}`);
+      field.append(makeElement("span", "gift-card-secret-label", secret.label));
+      const area = makeElement("div", "gift-card-scratch-area");
+      const output = makeElement("output", `gift-card-code gift-card-code-${secret.id}`, secret.value);
+      output.setAttribute("aria-hidden", "true");
+      const canvas = makeElement("canvas", "gift-card-scratch");
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", `${secret.label} is underneath. Rub away the silver foil to read it.`);
+      area.append(output, canvas);
+      field.append(area);
+      scratchFieldsContainer.append(field);
+      return {
+        label: secret.label,
+        area,
+        output,
+        canvas,
+        context: canvas.getContext("2d", { willReadFrequently: true }),
+        complete: false,
+        scratching: false,
+        scratchChecks: 0,
+        lastScratchPoint: null,
+        foilReady: false
+      };
+    });
+    back.append(scratchFieldsContainer);
     back.append(makeElement("span", "gift-card-back-footnote", "A little holiday coffee break"));
     flipper.append(front, back);
     stage.append(flipper);
@@ -82,13 +109,8 @@
     dialog.append(closeButton, title, stage, instruction, status);
     section.append(openButton, dialog);
 
-    const context = scratchCanvas.getContext("2d", { willReadFrequently: true });
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let scratchComplete = false;
-    let scratching = false;
-    let scratchChecks = 0;
-    let lastScratchPoint = null;
-    let foilReady = false;
     let openingAnimation = null;
     let closing = false;
     let turnPointerId = null;
@@ -114,7 +136,7 @@
 
     function snowBurst() {
       if (reducedMotion.matches) return;
-      const bounds = scratchArea.getBoundingClientRect();
+      const bounds = scratchFieldsContainer.getBoundingClientRect();
       const burst = makeElement("div", "gift-card-snow-burst");
       burst.setAttribute("aria-hidden", "true");
       for (let index = 0; index < 32; index += 1) {
@@ -150,21 +172,35 @@
       closing = false;
     }
 
-    function announceCodeReveal() {
-      if (scratchComplete) return;
+    function revealedMessage() {
+      const details = scratchFields.map(secret => secret.label.toLowerCase()).join(" and ");
+      return `The ${details} ${scratchFields.length === 1 ? "is" : "are"} showing. Enjoy your treat.`;
+    }
+
+    function announceCodeReveal(field) {
+      if (!field || field.complete) return;
+      field.complete = true;
+      field.output.removeAttribute("aria-hidden");
+      const unrevealed = scratchFields.filter(secret => !secret.complete);
+      if (unrevealed.length) {
+        instruction.textContent = `${field.label} revealed. Scratch the ${unrevealed.map(secret => secret.label.toLowerCase()).join(" and ")} to reveal it.`;
+        status.textContent = `${field.label} revealed.`;
+        return;
+      }
       scratchComplete = true;
-      codeOutput.removeAttribute("aria-hidden");
-      instruction.textContent = "The code is showing. Rub away any silver still covering it.";
-      status.textContent = "Most of the scratch coating is cleared.";
+      const revealed = scratchFields.map(secret => secret.label.toLowerCase()).join(" and ");
+      instruction.textContent = revealedMessage();
+      status.textContent = `${revealed} revealed.`;
       snowBurst();
     }
 
-    function drawFoil() {
-      const bounds = scratchCanvas.getBoundingClientRect();
-      if (!context || !bounds.width || !bounds.height) return;
+    function drawFoil(field) {
+      const bounds = field.canvas.getBoundingClientRect();
+      const context = field.context;
+      if (!context || !bounds.width || !bounds.height || field.complete) return;
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      scratchCanvas.width = Math.round(bounds.width * pixelRatio);
-      scratchCanvas.height = Math.round(bounds.height * pixelRatio);
+      field.canvas.width = Math.round(bounds.width * pixelRatio);
+      field.canvas.height = Math.round(bounds.height * pixelRatio);
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       const gradient = context.createLinearGradient(0, 0, bounds.width, bounds.height);
       gradient.addColorStop(0, "#f5f6f3");
@@ -193,21 +229,22 @@
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText("RUB TO REVEAL", bounds.width / 2, bounds.height / 2);
-      foilReady = true;
+      field.foilReady = true;
     }
 
-    function eraseAt(event) {
-      if (!context || !foilReady) return;
-      const bounds = scratchCanvas.getBoundingClientRect();
+    function eraseAt(field, event) {
+      const context = field.context;
+      if (!context || !field.foilReady || field.complete) return;
+      const bounds = field.canvas.getBoundingClientRect();
       const x = event.clientX - bounds.left;
       const y = event.clientY - bounds.top;
       context.globalCompositeOperation = "destination-out";
       context.globalAlpha = 1;
       context.fillStyle = "#000";
       context.strokeStyle = "#000";
-      if (lastScratchPoint) {
+      if (field.lastScratchPoint) {
         context.beginPath();
-        context.moveTo(lastScratchPoint.x, lastScratchPoint.y);
+        context.moveTo(field.lastScratchPoint.x, field.lastScratchPoint.y);
         context.lineTo(x, y);
         context.lineWidth = 16;
         context.lineCap = "round";
@@ -218,14 +255,15 @@
         context.arc(x, y, 7, 0, Math.PI * 2);
         context.fill();
       }
-      lastScratchPoint = { x, y };
-      scratchChecks += 1;
-      if (scratchChecks % 8 === 0) checkScratchProgress();
+      field.lastScratchPoint = { x, y };
+      field.scratchChecks += 1;
+      if (field.scratchChecks % 8 === 0) checkScratchProgress(field);
     }
 
-    function checkScratchProgress() {
-      if (!context || !foilReady || scratchComplete) return;
-      const pixels = context.getImageData(0, 0, scratchCanvas.width, scratchCanvas.height).data;
+    function checkScratchProgress(field) {
+      const context = field.context;
+      if (!context || !field.foilReady || field.complete) return;
+      const pixels = context.getImageData(0, 0, field.canvas.width, field.canvas.height).data;
       let erased = 0;
       let sampled = 0;
       const stride = 4 * 16;
@@ -233,7 +271,7 @@
         if (pixels[index] < 32) erased += 1;
         sampled += 1;
       }
-      if (sampled && erased / sampled >= 0.98) announceCodeReveal();
+      if (sampled && erased / sampled >= 0.98) announceCodeReveal(field);
     }
 
     function setFlipped(flipped) {
@@ -241,16 +279,23 @@
       front.setAttribute("aria-hidden", String(flipped));
       back.setAttribute("aria-hidden", String(!flipped));
       stage.setAttribute("aria-label", `Gift card, ${flipped ? "back" : "front"} side. Drag sideways or press an arrow key to turn it over.`);
+      const unrevealed = scratchFields.filter(secret => !secret.complete);
       instruction.textContent = scratchComplete
-        ? "The code is showing. Rub away any silver still covering it."
+        ? revealedMessage()
         : flipped
-          ? "Rub away all of the silver foil to read the code underneath."
+          ? unrevealed.length
+            ? `Rub away the silver foil to reveal the ${unrevealed.map(secret => secret.label.toLowerCase()).join(" and ")}.`
+            : "Your gift-card details are showing."
           : "Drag the card sideways to turn it over.";
-      if (flipped && !foilReady) window.requestAnimationFrame(drawFoil);
+      if (flipped) {
+        window.requestAnimationFrame(() => scratchFields.forEach(field => {
+          if (!field.foilReady) drawFoil(field);
+        }));
+      }
     }
 
     stage.addEventListener("pointerdown", event => {
-      if (event.button !== 0 || !dialog.open || scratchArea.contains(event.target)) return;
+      if (event.button !== 0 || !dialog.open || scratchFieldsContainer.contains(event.target)) return;
       turnPointerId = event.pointerId;
       turnStartX = event.clientX;
       turnStartFlipped = stage.classList.contains("is-flipped");
@@ -291,7 +336,7 @@
       setFlipped(false);
       const start = teaserImage.getBoundingClientRect();
       dialog.showModal();
-      window.requestAnimationFrame(drawFoil);
+      window.requestAnimationFrame(() => scratchFields.forEach(drawFoil));
       window.requestAnimationFrame(() => {
         if (!dialog.open || closing) return;
         const animation = animateCard(stage, start, stage.getBoundingClientRect());
@@ -316,25 +361,27 @@
     });
     dialog.addEventListener("close", () => setFlipped(false));
 
-    scratchCanvas.addEventListener("pointerdown", event => {
-      if (!stage.classList.contains("is-flipped") || !foilReady) return;
-      event.preventDefault();
-      scratching = true;
-      lastScratchPoint = null;
-      scratchCanvas.setPointerCapture(event.pointerId);
-      eraseAt(event);
-    });
-    scratchCanvas.addEventListener("pointermove", event => {
-      if (scratching) eraseAt(event);
-    });
-    const endScratch = () => {
-      if (!scratching) return;
-      scratching = false;
-      lastScratchPoint = null;
-      checkScratchProgress();
-    };
-    scratchCanvas.addEventListener("pointerup", endScratch);
-    scratchCanvas.addEventListener("pointercancel", endScratch);
+    for (const field of scratchFields) {
+      field.canvas.addEventListener("pointerdown", event => {
+        if (!stage.classList.contains("is-flipped") || !field.foilReady || field.complete) return;
+        event.preventDefault();
+        field.scratching = true;
+        field.lastScratchPoint = null;
+        field.canvas.setPointerCapture(event.pointerId);
+        eraseAt(field, event);
+      });
+      field.canvas.addEventListener("pointermove", event => {
+        if (field.scratching) eraseAt(field, event);
+      });
+      const endScratch = () => {
+        if (!field.scratching) return;
+        field.scratching = false;
+        field.lastScratchPoint = null;
+        checkScratchProgress(field);
+      };
+      field.canvas.addEventListener("pointerup", endScratch);
+      field.canvas.addEventListener("pointercancel", endScratch);
+    }
 
     return section;
   }

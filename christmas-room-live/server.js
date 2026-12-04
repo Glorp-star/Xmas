@@ -31,6 +31,7 @@ const TEXT_LIMITS = {
   recipientName: 60,
   backgroundVideo: 200,
   giftCardCode: 120,
+  giftCardPin: 32,
   memoryNote: 500,
   signatureClosing: 100,
   signatureName: 100
@@ -96,6 +97,7 @@ function defaultSettings() {
     buttonLabel: "",
     buttonUrl: "",
     giftCardCode: "",
+    giftCardPin: "",
     memoryNote: DEFAULT_MEMORY_NOTE,
     signatureClosing: DEFAULT_SIGNATURE_CLOSING,
     signatureName: DEFAULT_SIGNATURE_NAME,

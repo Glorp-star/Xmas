@@ -131,6 +131,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(initialResponse.status, 200);
   const initialSettings = await initialResponse.json();
   assert.equal(initialSettings.giftCardCode, "");
+  assert.equal(initialSettings.giftCardPin, "");
   assert.equal(initialSettings.memoryNote, "A little memory is waiting inside.");
   assert.equal(initialSettings.signatureClosing, "Love,");
   assert.equal(initialSettings.signatureName, "Santa Claus");
@@ -204,6 +205,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const settingsToSave = {
     ...initialSettings,
     giftCardCode: "TEST-GIFT-CODE-123",
+    giftCardPin: "00427626",
     memoryNote: "A favorite Christmas morning.",
     signatureClosing: "Warm wishes,",
     signatureName: "Maya",
@@ -226,11 +228,22 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const savedSettingsResponse = await fetch(`${baseUrl}/api/settings`);
   const savedSettings = await savedSettingsResponse.json();
   assert.equal(savedSettings.giftCardCode, "TEST-GIFT-CODE-123");
+  assert.equal(savedSettings.giftCardPin, "00427626");
   assert.equal(savedSettings.memoryNote, "A favorite Christmas morning.");
   assert.equal(savedSettings.signatureClosing, "Warm wishes,");
   assert.equal(savedSettings.signatureName, "Maya");
   assert.equal(savedSettings.voiceMessageSrc, uploadedAudio.src);
   assert.deepEqual(savedSettings.letterVideos, settingsToSave.letterVideos);
+
+  const invalidPinResponse = await fetch(`${baseUrl}/api/settings`, {
+    method: "POST",
+    headers: {
+      Authorization: authorization,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ ...savedSettings, giftCardPin: "1".repeat(33) })
+  });
+  assert.equal(invalidPinResponse.status, 400);
 });
 
 test("static export includes referenced uploaded MP4s", () => {
