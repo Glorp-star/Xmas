@@ -126,6 +126,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const initialSettings = await initialResponse.json();
   assert.equal(initialSettings.giftCardCode, "");
   assert.equal(initialSettings.memoryNote, "A little memory is waiting inside.");
+  assert.equal(initialSettings.signatureClosing, "Love,");
+  assert.equal(initialSettings.signatureName, "Santa Claus");
   assert.equal(initialSettings.memoryPhotoSrc, "");
   assert.equal(initialSettings.voiceMessageSrc, "");
   assert.deepEqual(initialSettings.letterVideos, [{ type: "tiktok", id: legacyTikTokId }]);
@@ -197,6 +199,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
     ...initialSettings,
     giftCardCode: "TEST-GIFT-CODE-123",
     memoryNote: "A favorite Christmas morning.",
+    signatureClosing: "Warm wishes,",
+    signatureName: "Maya",
     voiceMessageSrc: uploadedAudio.src,
     letterVideos: [
       ...initialSettings.letterVideos,
@@ -217,6 +221,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const savedSettings = await savedSettingsResponse.json();
   assert.equal(savedSettings.giftCardCode, "TEST-GIFT-CODE-123");
   assert.equal(savedSettings.memoryNote, "A favorite Christmas morning.");
+  assert.equal(savedSettings.signatureClosing, "Warm wishes,");
+  assert.equal(savedSettings.signatureName, "Maya");
   assert.equal(savedSettings.voiceMessageSrc, uploadedAudio.src);
   assert.deepEqual(savedSettings.letterVideos, settingsToSave.letterVideos);
 });

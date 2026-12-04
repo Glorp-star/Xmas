@@ -9,6 +9,9 @@ const els = {
   seconds: $("#seconds"),
   footnote: $("#countdown-footnote"),
   srStatus: $("#countdown-sr"),
+  finalCount: $("#final-count"),
+  finalNumber: $("#final-number"),
+  eveTeaser: $("#eve-teaser"),
   sky: $("#sky"),
   songRetry: $("#song-retry"),
   songStatus: $("#song-status")
@@ -411,6 +414,15 @@ function fillLetter(settings) {
   const name = (params.get("to") || settings.recipientName || "friend").trim().slice(0, 40) || "friend";
   $("#salutation").textContent = `Dear ${name},`;
 
+  const signature = $("#letter-signature");
+  const signatureClosing = typeof settings.signatureClosing === "string" ? settings.signatureClosing : "Love,";
+  const signatureName = typeof settings.signatureName === "string" ? settings.signatureName : "Santa Claus";
+  if (signatureClosing && signatureName) {
+    signature.replaceChildren(signatureClosing, document.createElement("br"), signatureName);
+  } else {
+    signature.textContent = signatureClosing || signatureName;
+  }
+
   const body = $("#letter-body");
   body.replaceChildren();
   const paragraphs = [settings.afterTitle, ...settings.afterMessage.split(/\n\s*\n/)].filter(Boolean);
@@ -480,6 +492,8 @@ function fillLetter(settings) {
 
 function showAfterMessage(settings) {
   $("#stage").hidden = true;
+  document.body.classList.remove("is-final-countdown");
+  els.finalCount.hidden = true;
   document.body.classList.add("is-christmas");
   document.title = `${settings.afterTitle} · The Christmas room`;
   fillLetter(settings);
@@ -520,9 +534,14 @@ function showAfterMessage(settings) {
     return;
   }
 
+  envelope.addEventListener("animationend", event => {
+    if (event.animationName === "envelope-arrive") envelope.classList.add("is-landed");
+  });
+
   // Click: the envelope shakes, then the flap opens, then the letter appears.
   envelope.addEventListener("click", () => {
     envelope.disabled = true;
+    envelope.classList.remove("is-landed");
     envelope.classList.add("is-shaking");
     jingle();
     window.setTimeout(() => {
@@ -535,7 +554,6 @@ function showAfterMessage(settings) {
       sky.burst();
     }, 2900);
   }, { once: true });
-  envelope.focus({ preventScroll: true });
 }
 
 function startCountdown(settings) {
@@ -548,10 +566,12 @@ function startCountdown(settings) {
 
   const targetLabel = describeTarget(target);
   let lastAnnounced = "";
+  let finalCountdownStarted = false;
   let timer = 0;
 
   function update() {
-    const remaining = target.getTime() - Date.now();
+    const now = new Date();
+    const remaining = target.getTime() - now.getTime();
     if (remaining <= 0) {
       window.clearInterval(timer);
       playChristmasSong();
@@ -565,16 +585,39 @@ function startCountdown(settings) {
     const minutes = Math.floor((total % 3600) / 60);
     const seconds = total % 60;
 
+    const isChristmasEve = target.getMonth() === 11 && target.getDate() === 25 &&
+      now.getFullYear() === target.getFullYear() && now.getMonth() === 11 && now.getDate() === 24;
+    els.eveTeaser.hidden = !isChristmasEve;
+
+    if (total <= 10) {
+      if (!finalCountdownStarted) {
+        finalCountdownStarted = true;
+        els.srStatus.textContent = `${total} seconds until the letter arrives.`;
+      }
+      document.body.classList.add("is-final-countdown");
+      els.finalCount.hidden = false;
+      if (els.finalNumber.textContent !== String(total)) {
+        els.finalNumber.textContent = String(total);
+        if (!reducedMotion.matches) {
+          els.finalNumber.classList.remove("beat");
+          void els.finalNumber.offsetWidth;
+          els.finalNumber.classList.add("beat");
+        }
+      }
+    }
+
     setValue(els.days, pad(days));
     setValue(els.hours, pad(hours));
     setValue(els.minutes, pad(minutes));
     setValue(els.seconds, pad(seconds));
     els.countdown.hidden = false;
 
-    const sleeps = Math.ceil(remaining / 86400000);
-    els.footnote.textContent = `${sleeps} ${sleeps === 1 ? "sleep" : "sleeps"} until ${targetLabel}.`;
-    els.footnote.hidden = false;
-    document.title = `${days}d ${hours}h ${minutes}m · Christmas is on its way`;
+    if (total > 10) {
+      const sleeps = Math.ceil(remaining / 86400000);
+      els.footnote.textContent = `${sleeps} ${sleeps === 1 ? "sleep" : "sleeps"} until ${targetLabel}.`;
+      els.footnote.hidden = false;
+      document.title = `${days}d ${hours}h ${minutes}m · Christmas is on its way`;
+    }
 
     // Screen readers get one calm update a minute instead of every second.
     const spoken = `${days} days, ${hours} hours and ${minutes} minutes until ${targetLabel}.`;

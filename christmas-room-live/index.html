@@ -29,6 +29,10 @@
       <section class="stage" id="stage" aria-labelledby="page-title">
         <h1 id="page-title">The night is getting brighter.</h1>
         <p class="hero-note" id="countdown-note">A little holiday magic is on its way.</p>
+        <aside class="eve-teaser" id="eve-teaser" hidden aria-label="Christmas Eve">
+          <span class="eve-teaser-star" aria-hidden="true">✦</span>
+          <span><strong>Christmas Eve</strong><br>Santa’s on his way. Your letter opens when the countdown ends.</span>
+        </aside>
 
         <div class="countdown" id="countdown" role="timer" aria-label="Time remaining until Christmas" hidden>
           <div class="unit"><span class="time-value" id="days">--</span><span class="time-label">days</span></div>
@@ -46,11 +50,79 @@
 
       <section class="letter-scene" id="letter-scene" hidden aria-live="polite">
         <button class="envelope" id="envelope" type="button" aria-label="A letter has arrived. Tap the envelope to open it.">
-          <span class="env-part env-back"></span>
-          <span class="env-part env-peek"></span>
-          <span class="env-part env-front"></span>
-          <span class="env-part env-flap"></span>
-          <span class="seal" aria-hidden="true">❄</span>
+          <svg class="envelope-model" viewBox="0 0 520 330" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="env-body" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#df5750"/>
+                <stop offset=".52" stop-color="#bc3038"/>
+                <stop offset="1" stop-color="#8f1c29"/>
+              </linearGradient>
+              <linearGradient id="env-edge" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#a52832"/>
+                <stop offset="1" stop-color="#51151d"/>
+              </linearGradient>
+              <linearGradient id="env-fold-left" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ed7160"/>
+                <stop offset="1" stop-color="#a92330"/>
+              </linearGradient>
+              <linearGradient id="env-fold-right" x1="1" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#98212d"/>
+                <stop offset="1" stop-color="#d94b47"/>
+              </linearGradient>
+              <linearGradient id="env-fold-bottom" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#bd3039"/>
+                <stop offset="1" stop-color="#8f1c29"/>
+              </linearGradient>
+              <linearGradient id="env-flap-fill" x1=".2" y1="0" x2=".8" y2="1">
+                <stop offset="0" stop-color="#f17b68"/>
+                <stop offset=".58" stop-color="#d94b47"/>
+                <stop offset="1" stop-color="#ad2632"/>
+              </linearGradient>
+              <linearGradient id="env-paper" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fffef9"/>
+                <stop offset=".6" stop-color="#fff9ed"/>
+                <stop offset="1" stop-color="#f0e2c7"/>
+              </linearGradient>
+              <radialGradient id="env-wax" cx=".28" cy=".2" r=".9">
+                <stop offset="0" stop-color="#f4cb76"/>
+                <stop offset=".5" stop-color="#c88a37"/>
+                <stop offset="1" stop-color="#835020"/>
+              </radialGradient>
+            </defs>
+            <g class="env-object">
+              <path class="env3d-bottom-edge" d="M36 267 477 267 493 284 51 284Z" fill="url(#env-edge)"/>
+              <path class="env3d-right-edge" d="M477 65 493 81 493 284 477 267Z" fill="#701a23"/>
+              <path class="env3d-back" d="M64 57 454 57 477 267 36 267Z" fill="url(#env-body)"/>
+              <g class="env3d-flap">
+                <path d="M64 57 454 57 258 211Z" fill="url(#env-flap-fill)"/>
+                <path d="M76 64 442 64 258 202Z" fill="none" stroke="#ffb28b" stroke-opacity=".55" stroke-width="2"/>
+                <path d="M258 72V193" fill="none" stroke="#8f2630" stroke-opacity=".2" stroke-width="2"/>
+              </g>
+              <g class="env3d-letter">
+                <path d="M100 84Q101 76 109 77L409 79Q418 80 417 89L415 306Q414 315 405 314L106 312Q98 311 99 302Z" fill="#d9c8a9" fill-opacity=".7"/>
+                <path d="M96 79Q97 72 105 73L414 75Q422 76 421 84L419 303Q418 312 410 311L103 309Q96 308 97 300Z" fill="url(#env-paper)" stroke="#d2bd94" stroke-width="1.5"/>
+                <path d="M114 88Q255 90 401 89" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.5"/>
+                <path d="M378 113C371 103 379 97 386 105C390 94 400 98 396 108C408 103 412 112 400 117Z" fill="#66815a" fill-opacity=".78"/>
+                <circle cx="390" cy="112" r="3" fill="#b84a42"/><circle cx="397" cy="117" r="2.6" fill="#c85447"/>
+                <text x="122" y="143" fill="#654b3a" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17">Dear friend,</text>
+                <path d="M122 162C183 158 242 165 306 161S365 161 390 160M122 181C176 179 231 184 282 180S343 180 375 179M122 200C180 197 238 204 294 199S352 200 386 198M122 219C164 217 217 222 262 218S321 219 350 217" fill="none" stroke="#765c48" stroke-opacity=".48" stroke-width="1.5" stroke-linecap="round"/>
+                <text x="260" y="250" text-anchor="middle" fill="#654b3a" font-family="'Segoe Script','Bradley Hand',cursive" font-size="16" font-style="italic">With love,</text>
+                <path d="M218 259C239 254 276 265 300 258" fill="none" stroke="#765c48" stroke-opacity=".48" stroke-width="1.4" stroke-linecap="round"/>
+              </g>
+              <path d="M36 98 64 57 258 211 36 267Z" fill="url(#env-fold-left)"/>
+              <path d="M477 98 454 57 258 211 477 267Z" fill="url(#env-fold-right)"/>
+              <path d="M36 267 258 162 477 267Z" fill="url(#env-fold-bottom)"/>
+              <path d="M36 98 64 57 258 211 36 267M477 98 454 57 258 211 477 267M36 267 258 162 477 267" fill="none" stroke="#ffd19b" stroke-opacity=".22" stroke-width="2"/>
+              <path d="M64 57 454 57 477 267 36 267Z" fill="none" stroke="#ffd19b" stroke-opacity=".38" stroke-width="2"/>
+              <g class="env3d-seal">
+                <circle cx="258" cy="210" r="25" fill="#64181f" fill-opacity=".26"/>
+                <circle cx="258" cy="206" r="21" fill="url(#env-wax)" stroke="#ffdfa0" stroke-opacity=".86" stroke-width="2"/>
+                <circle cx="258" cy="206" r="16" fill="none" stroke="#773d22" stroke-opacity=".58"/>
+                <path d="M258 196V216M250 200 266 212M266 200 250 212M250 212 266 200" fill="none" stroke="#713e20" stroke-linecap="round" stroke-width="2"/>
+                <circle cx="250" cy="198" r="2" fill="#fff0bd" fill-opacity=".8"/>
+              </g>
+            </g>
+          </svg>
           <span class="env-hint">A letter has arrived. Tap the envelope.</span>
         </button>
 
@@ -71,7 +143,7 @@
             <a class="holiday-link" id="after-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
             <div class="letter-foot">
               <div>
-                <p class="signature">Love,<br>Santa Claus</p>
+                <p class="signature" id="letter-signature">Love,<br>Santa Claus</p>
                 <svg class="stamp" viewBox="0 0 64 64" aria-hidden="true">
                   <circle cx="32" cy="32" r="27" fill="none" stroke="#c8302f" stroke-width="2"/>
                   <circle cx="32" cy="32" r="22" fill="none" stroke="#c8302f" stroke-width="1" stroke-dasharray="2 3"/>

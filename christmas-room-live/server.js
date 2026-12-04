@@ -13,6 +13,13 @@ const photoDirectory = path.join(dataDirectory, "photos");
 const videoDirectory = path.join(dataDirectory, "videos");
 const memoryAudioDirectory = path.join(dataDirectory, "memory-audio");
 const DEFAULT_MEMORY_NOTE = "A little memory is waiting inside.";
+const DEFAULT_SIGNATURE_CLOSING = "Love,";
+const DEFAULT_SIGNATURE_NAME = "Santa Claus";
+const TEXT_DEFAULTS = {
+  memoryNote: DEFAULT_MEMORY_NOTE,
+  signatureClosing: DEFAULT_SIGNATURE_CLOSING,
+  signatureName: DEFAULT_SIGNATURE_NAME
+};
 
 const TEXT_LIMITS = {
   countdownTitle: 160,
@@ -24,7 +31,9 @@ const TEXT_LIMITS = {
   recipientName: 60,
   backgroundVideo: 200,
   giftCardCode: 120,
-  memoryNote: 500
+  memoryNote: 500,
+  signatureClosing: 100,
+  signatureName: 100
 };
 
 const MAX_PHOTOS = 12;
@@ -88,6 +97,8 @@ function defaultSettings() {
     buttonUrl: "",
     giftCardCode: "",
     memoryNote: DEFAULT_MEMORY_NOTE,
+    signatureClosing: DEFAULT_SIGNATURE_CLOSING,
+    signatureName: DEFAULT_SIGNATURE_NAME,
     memoryPhotoSrc: "",
     voiceMessageSrc: "",
     letterVideos: [],
@@ -348,7 +359,7 @@ function parseSettings(body) {
 
   for (const [field, limit] of Object.entries(TEXT_LIMITS)) {
     const value = input[field] === undefined
-      ? field === "memoryNote" ? DEFAULT_MEMORY_NOTE : ""
+      ? TEXT_DEFAULTS[field] || ""
       : input[field];
     if (typeof value !== "string" || value.length > limit) {
       throw new SettingsValidationError("One or more text fields are invalid or too long.");

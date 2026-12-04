@@ -309,7 +309,13 @@ function renderPreview() {
     const footer = el("div", "", "letter-foot");
     const signatureBlock = el("div");
     const signature = el("p", "", "signature");
-    signature.append("Love,", document.createElement("br"), "Santa Claus");
+    const signatureClosing = values.signatureClosing || "";
+    const signatureName = values.signatureName || "";
+    if (signatureClosing && signatureName) {
+      signature.append(signatureClosing, document.createElement("br"), signatureName);
+    } else {
+      signature.textContent = signatureClosing || signatureName;
+    }
     const stamp = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     stamp.setAttribute("class", "stamp");
     stamp.setAttribute("viewBox", "0 0 64 64");
