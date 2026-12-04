@@ -46,6 +46,12 @@
     video.tabIndex = 0;
     video.setAttribute("aria-label", label);
 
+    const poster = document.createElement("img");
+    poster.className = "letter-video-poster";
+    poster.alt = "";
+    poster.setAttribute("aria-hidden", "true");
+    poster.hidden = true;
+
     const controls = document.createElement("div");
     controls.className = "letter-video-controls";
 
@@ -69,6 +75,51 @@
     status.className = "letter-video-status";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
+
+    let posterCaptureStarted = false;
+
+    function capturePosterFrame() {
+      if (posterCaptureStarted || !Number.isFinite(video.duration) || video.duration <= 0) return;
+      posterCaptureStarted = true;
+
+      const capture = () => {
+        if (!video.paused) return;
+        try {
+          if (!video.videoWidth || !video.videoHeight) throw new Error("The video has no decoded frame.");
+          const scale = Math.min(1, 320 / video.videoWidth, 320 / video.videoHeight);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Could not create a thumbnail canvas.");
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          poster.src = canvas.toDataURL("image/jpeg", 0.72);
+          poster.hidden = false;
+        } catch (error) {
+          console.error("Could not create uploaded video thumbnail:", error);
+          status.textContent = "Video preview could not be loaded.";
+          return;
+        }
+        try {
+          video.currentTime = 0;
+        } catch (error) {
+          console.error("Could not reset video after creating its thumbnail:", error);
+        }
+      };
+
+      video.addEventListener("seeked", capture, { once: true });
+      try {
+        video.currentTime = Math.min(1, video.duration * 0.1);
+      } catch (error) {
+        video.removeEventListener("seeked", capture);
+        console.error("Could not seek to create uploaded video thumbnail:", error);
+        status.textContent = "Video preview could not be loaded.";
+      }
+    }
+
+    video.addEventListener("loadedmetadata", capturePosterFrame);
+    video.addEventListener("durationchange", capturePosterFrame);
+    video.addEventListener("playing", () => { poster.hidden = true; });
 
     function updatePlayButton() {
       const playing = !video.paused && !video.ended;
@@ -139,7 +190,7 @@
     });
 
     controls.append(playButton, timeLabel, muteButton, seek);
-    player.append(video, status, controls);
+    player.append(video, poster, status, controls);
     updatePlayButton();
     updateMuteButton();
     updateTimeline();

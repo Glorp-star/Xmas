@@ -88,10 +88,15 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const playerScriptResponse = await fetch(`${baseUrl}/letter-video-player.js`);
   assert.equal(playerScriptResponse.status, 200);
   assert.match(playerScriptResponse.headers.get("content-type"), /javascript/);
+  const playerScript = await playerScriptResponse.text();
+  assert.match(playerScript, /video\.addEventListener\("loadedmetadata", capturePosterFrame\)/);
+  assert.match(playerScript, /poster\.src = canvas\.toDataURL/);
 
   const letterStylesResponse = await fetch(`${baseUrl}/home.css`);
   assert.equal(letterStylesResponse.status, 200);
-  assert.match(await letterStylesResponse.text(), /\.letter-tiktok\s*\{[^}]*position:\s*relative/);
+  const letterStyles = await letterStylesResponse.text();
+  assert.match(letterStyles, /\.letter-tiktok\s*\{[^}]*position:\s*relative/);
+  assert.match(letterStyles, /\.letter-video-poster\s*\{/);
 
   const songResponse = await fetch(`${baseUrl}/media/music/Jingle%20Bells_spotdown.org.mp3`, { method: "HEAD" });
   assert.equal(songResponse.status, 200);
