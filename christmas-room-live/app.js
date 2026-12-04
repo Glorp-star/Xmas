@@ -330,6 +330,7 @@ const videoLightbox = (() => {
     if (!current || current.closing) return;
     current.closing = true;
     current.video.pause();
+    current.video.removeEventListener("ended", close);
     current.openAnimation?.cancel();
 
     const animation = animateBackTo(
@@ -373,6 +374,7 @@ const videoLightbox = (() => {
       wrapper.replaceWith(placeholder);
 
       active = { wrapper, video, placeholder, closing: false, openAnimation: null };
+      video.addEventListener("ended", close, { once: true });
       dialog.showModal();
       dialog.append(wrapper);
       wrapper.classList.add("is-expanded");
