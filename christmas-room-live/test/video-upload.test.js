@@ -104,7 +104,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const giftCardScriptResponse = await fetch(`${baseUrl}/gift-card.js`);
   assert.equal(giftCardScriptResponse.status, 200);
   assert.match(giftCardScriptResponse.headers.get("content-type"), /javascript/);
-  assert.match(await giftCardScriptResponse.text(), /SCRATCH HERE/);
+  assert.match(await giftCardScriptResponse.text(), /RUB TO REVEAL/);
 
   const giftCardImageResponse = await fetch(`${baseUrl}/media/starbucks-gift-card.webp`, { method: "HEAD" });
   assert.equal(giftCardImageResponse.status, 200);

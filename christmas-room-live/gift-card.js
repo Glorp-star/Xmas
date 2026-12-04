@@ -47,6 +47,10 @@
     const title = makeElement("h2", "gift-card-dialog-title", "A Starbucks gift for you");
 
     const stage = makeElement("div", "gift-card-stage");
+    stage.setAttribute("role", "group");
+    stage.setAttribute("tabindex", "0");
+    stage.setAttribute("aria-label", "Gift card, front side. Drag sideways or press an arrow key to turn it over.");
+    stage.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
     const flipper = makeElement("div", "gift-card-flipper");
     const front = makeElement("div", "gift-card-face gift-card-front");
     front.setAttribute("aria-hidden", "false");
@@ -64,24 +68,22 @@
     codeOutput.hidden = true;
     const scratchCanvas = makeElement("canvas", "gift-card-scratch");
     scratchCanvas.setAttribute("role", "img");
-    scratchCanvas.setAttribute("aria-label", "Scratch the silver area to reveal the gift-card code");
+    scratchCanvas.setAttribute("aria-label", "Rub the silver area several times to reveal the gift-card code");
     scratchArea.append(codeOutput, scratchCanvas);
     back.append(scratchArea);
     back.append(makeElement("span", "gift-card-back-footnote", "A little holiday coffee break"));
     flipper.append(front, back);
     stage.append(flipper);
 
-    const instruction = makeElement("p", "gift-card-instruction", "Turn the card over to find your code.");
+    const instruction = makeElement("p", "gift-card-instruction", "Drag the card sideways to turn it over.");
     const actions = makeElement("div", "gift-card-actions");
-    const flipButton = makeElement("button", "gift-card-action", "Turn card over");
-    flipButton.type = "button";
     const revealButton = makeElement("button", "gift-card-reveal", "Reveal code instead");
     revealButton.type = "button";
     revealButton.hidden = true;
     const status = makeElement("p", "gift-card-status");
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    actions.append(flipButton, revealButton);
+    actions.append(revealButton);
     dialog.append(closeButton, title, stage, instruction, actions, status);
     section.append(openButton, dialog);
 
@@ -90,9 +92,16 @@
     let revealed = false;
     let scratching = false;
     let scratchChecks = 0;
+    let lastScratchPoint = null;
     let foilReady = false;
     let openingAnimation = null;
     let closing = false;
+    let turnPointerId = null;
+    let turnStartX = 0;
+    let turnStartAngle = 0;
+    let turnStartFlipped = false;
+    let turnWidth = 0;
+    let turnDistance = 0;
 
     function animateCard(element, from, to, reverse = false) {
       if (reducedMotion.matches || typeof element.animate !== "function" || !from.width || !from.height || !to.width || !to.height) return null;
@@ -144,25 +153,32 @@
       scratchCanvas.height = Math.round(bounds.height * pixelRatio);
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       const gradient = context.createLinearGradient(0, 0, bounds.width, bounds.height);
-      gradient.addColorStop(0, "#e1e3df");
-      gradient.addColorStop(0.48, "#aeb7b2");
-      gradient.addColorStop(1, "#e6e5dc");
+      gradient.addColorStop(0, "#f5f6f3");
+      gradient.addColorStop(0.28, "#aeb6b2");
+      gradient.addColorStop(0.55, "#e8ebe7");
+      gradient.addColorStop(1, "#a4ada8");
       context.globalCompositeOperation = "source-over";
       context.fillStyle = gradient;
       context.fillRect(0, 0, bounds.width, bounds.height);
-      context.strokeStyle = "rgba(255,255,255,.32)";
-      context.lineWidth = 1;
-      for (let x = -bounds.height; x < bounds.width; x += 13) {
+      context.strokeStyle = "rgba(255,255,255,.38)";
+      context.lineWidth = 0.7;
+      for (let x = -bounds.height; x < bounds.width; x += 9) {
         context.beginPath();
         context.moveTo(x, 0);
         context.lineTo(x + bounds.height, bounds.height);
         context.stroke();
       }
+      for (let index = 0; index < 110; index += 1) {
+        const x = (index * 67 % 997) / 997 * bounds.width;
+        const y = (index * 137 % 991) / 991 * bounds.height;
+        context.fillStyle = index % 2 ? "rgba(255,255,255,.34)" : "rgba(72,82,76,.12)";
+        context.fillRect(x, y, 1, 1);
+      }
       context.fillStyle = "#34483e";
       context.font = "600 12px Trebuchet MS, sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillText("SCRATCH HERE", bounds.width / 2, bounds.height / 2);
+      context.fillText("RUB TO REVEAL", bounds.width / 2, bounds.height / 2);
       foilReady = true;
     }
 
@@ -172,9 +188,23 @@
       const x = event.clientX - bounds.left;
       const y = event.clientY - bounds.top;
       context.globalCompositeOperation = "destination-out";
-      context.beginPath();
-      context.arc(x, y, 20, 0, Math.PI * 2);
-      context.fill();
+      context.globalAlpha = 1;
+      context.fillStyle = "#000";
+      context.strokeStyle = "#000";
+      if (lastScratchPoint) {
+        context.beginPath();
+        context.moveTo(lastScratchPoint.x, lastScratchPoint.y);
+        context.lineTo(x, y);
+        context.lineWidth = 16;
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        context.stroke();
+      } else {
+        context.beginPath();
+        context.arc(x, y, 7, 0, Math.PI * 2);
+        context.fill();
+      }
+      lastScratchPoint = { x, y };
       scratchChecks += 1;
       if (scratchChecks % 8 === 0) checkScratchProgress();
     }
@@ -189,22 +219,59 @@
         if (pixels[index] < 32) erased += 1;
         sampled += 1;
       }
-      if (sampled && erased / sampled >= 0.45) revealCode();
+      if (sampled && erased / sampled >= 0.66) revealCode();
     }
 
     function setFlipped(flipped) {
       stage.classList.toggle("is-flipped", flipped);
       front.setAttribute("aria-hidden", String(flipped));
       back.setAttribute("aria-hidden", String(!flipped));
-      flipButton.textContent = flipped ? "Turn card to the front" : "Turn card over";
+      stage.setAttribute("aria-label", `Gift card, ${flipped ? "back" : "front"} side. Drag sideways or press an arrow key to turn it over.`);
       revealButton.hidden = !flipped || revealed;
       instruction.textContent = revealed
         ? "Your gift-card code is ready."
         : flipped
-          ? "Scratch the silver area to reveal your code."
-          : "Turn the card over to find your code.";
+          ? "Rub over most of the silver panel to reveal your code."
+          : "Drag the card sideways to turn it over.";
       if (flipped && !foilReady && !revealed) window.requestAnimationFrame(drawFoil);
     }
+
+    stage.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || !dialog.open || scratchArea.contains(event.target)) return;
+      turnPointerId = event.pointerId;
+      turnStartX = event.clientX;
+      turnStartFlipped = stage.classList.contains("is-flipped");
+      turnStartAngle = turnStartFlipped ? 180 : 0;
+      turnWidth = stage.getBoundingClientRect().width;
+      turnDistance = 0;
+      stage.classList.add("is-turning");
+      stage.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+
+    stage.addEventListener("pointermove", event => {
+      if (event.pointerId !== turnPointerId || !turnWidth) return;
+      turnDistance = event.clientX - turnStartX;
+      flipper.style.transform = `rotateY(${turnStartAngle + turnDistance / turnWidth * 180}deg)`;
+    });
+
+    function finishTurn(event, cancelled = false) {
+      if (event.pointerId !== turnPointerId) return;
+      const shouldFlip = !cancelled && Math.abs(turnDistance) >= turnWidth * 0.4;
+      stage.classList.remove("is-turning");
+      flipper.style.removeProperty("transform");
+      turnPointerId = null;
+      if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+      setFlipped(shouldFlip ? !turnStartFlipped : turnStartFlipped);
+    }
+
+    stage.addEventListener("pointerup", finishTurn);
+    stage.addEventListener("pointercancel", event => finishTurn(event, true));
+    stage.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      setFlipped(!stage.classList.contains("is-flipped"));
+    });
 
     openButton.addEventListener("click", () => {
       if (dialog.open || closing) return;
@@ -227,7 +294,6 @@
       closeButton.focus({ preventScroll: true });
     });
     closeButton.addEventListener("click", closeDialog);
-    flipButton.addEventListener("click", () => setFlipped(!stage.classList.contains("is-flipped")));
     revealButton.addEventListener("click", revealCode);
     dialog.addEventListener("click", event => {
       if (event.target === dialog) closeDialog();
@@ -242,6 +308,7 @@
       if (!stage.classList.contains("is-flipped") || revealed || !foilReady) return;
       event.preventDefault();
       scratching = true;
+      lastScratchPoint = null;
       scratchCanvas.setPointerCapture(event.pointerId);
       eraseAt(event);
     });
@@ -251,6 +318,7 @@
     const endScratch = () => {
       if (!scratching) return;
       scratching = false;
+      lastScratchPoint = null;
       checkScratchProgress();
     };
     scratchCanvas.addEventListener("pointerup", endScratch);
