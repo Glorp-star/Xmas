@@ -264,6 +264,12 @@ body.home.is-final-countdown .page-shell { visibility: hidden; }
   background: rgba(5, 12, 16, .84);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+  transition: opacity 380ms cubic-bezier(.2, .8, .2, 1), -webkit-backdrop-filter 380ms cubic-bezier(.2, .8, .2, 1), backdrop-filter 380ms cubic-bezier(.2, .8, .2, 1);
+}
+.video-lightbox.is-closing::backdrop {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
 }
 .video-lightbox .letter-tiktok { width: min(90vw, 500px, 50.625vh); aspect-ratio: 9 / 16; will-change: transform; }
 .video-lightbox-close {

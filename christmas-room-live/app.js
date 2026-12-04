@@ -316,6 +316,8 @@ function jingle() {
 }
 
 const videoLightbox = (() => {
+  const returnDuration = 380;
+  const returnEasing = "cubic-bezier(.2, .8, .2, 1)";
   const dialog = document.createElement("dialog");
   dialog.className = "video-lightbox";
   dialog.setAttribute("aria-label", "Video");
@@ -338,7 +340,7 @@ const videoLightbox = (() => {
         transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`
       },
       { transformOrigin: "top left", transform: "translate(0, 0) scale(1, 1)" }
-    ], { duration: 380, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "both" });
+    ], { duration: returnDuration, easing: returnEasing, fill: "both" });
   }
 
   function animateBackTo(element, from, to) {
@@ -349,7 +351,7 @@ const videoLightbox = (() => {
         transformOrigin: "top left",
         transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`
       }
-    ], { duration: 380, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "both" });
+    ], { duration: returnDuration, easing: returnEasing, fill: "both" });
   }
 
   async function close() {
@@ -359,22 +361,24 @@ const videoLightbox = (() => {
     current.video.pause();
     current.video.removeEventListener("ended", close);
     current.openAnimation?.cancel();
+    const backdropFade = reducedMotion.matches
+      ? Promise.resolve()
+      : new Promise(resolve => window.setTimeout(resolve, returnDuration));
+    if (!reducedMotion.matches) dialog.classList.add("is-closing");
 
     const animation = animateBackTo(
       current.wrapper,
       current.wrapper.getBoundingClientRect(),
       current.placeholder.getBoundingClientRect()
     );
+    const animationFinished = animation ? animation.finished.catch(() => {}) : Promise.resolve();
+    await Promise.all([backdropFade, animationFinished]);
     if (animation) {
-      try {
-        await animation.finished;
-      } catch {
-        // The animation may be cancelled if the page is dismissed.
-      }
       animation.cancel();
     }
 
     dialog.close();
+    dialog.classList.remove("is-closing");
     current.wrapper.classList.remove("is-expanded");
     current.placeholder.replaceWith(current.wrapper);
     active = null;
@@ -402,6 +406,7 @@ const videoLightbox = (() => {
 
       active = { wrapper, video, placeholder, closing: false, openAnimation: null };
       video.addEventListener("ended", close, { once: true });
+      dialog.classList.remove("is-closing");
       dialog.showModal();
       dialog.append(wrapper);
       wrapper.classList.add("is-expanded");
