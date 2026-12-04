@@ -8,7 +8,7 @@ const out = path.join(__dirname, "dist");
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "media"), { recursive: true });
 
-for (const file of ["index.html", "styles.css", "home.css", "app.js"]) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
+for (const file of ["index.html", "styles.css", "home.css", "letter-video-player.js", "app.js"]) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
 for (const file of ["bg.mp4", "poster.jpg", "music.mp3"]) fs.copyFileSync(path.join(__dirname, "media", file), path.join(out, "media", file));
 fs.copyFileSync(path.join(__dirname, "music.json"), path.join(out, "music.json"));
 const musicSource = path.join(__dirname, "media", "music");

@@ -313,7 +313,6 @@ function fillLetter(settings) {
     const p = document.createElement("p");
     p.textContent = text.trim();
     if (index === 0) p.className = "lead";
-    p.style.animationDelay = `${0.5 + index * 0.9}s`;
     body.append(p);
   });
 
@@ -334,13 +333,7 @@ function fillLetter(settings) {
       frame.allow = "encrypted-media; fullscreen; picture-in-picture";
       wrapper.append(frame);
     } else if (video?.type === "upload" && typeof video.src === "string" && /^\/videos\/[a-f0-9]{16}\.mp4$/.test(video.src)) {
-      const player = document.createElement("video");
-      player.src = video.src;
-      player.controls = true;
-      player.playsInline = true;
-      player.preload = "metadata";
-      player.setAttribute("aria-label", video.name || `Uploaded video ${index + 1}`);
-      wrapper.append(player);
+      wrapper.append(window.createLetterVideoPlayer(video.src, video.name || `Uploaded video ${index + 1}`));
     } else {
       console.error("Skipping an invalid video in the saved settings.");
       continue;
@@ -353,7 +346,6 @@ function fillLetter(settings) {
     link.textContent = settings.buttonLabel;
     link.href = settings.buttonUrl;
     link.hidden = false;
-    link.style.animationDelay = `${0.5 + paragraphs.length * 0.9}s`;
   }
 }
 

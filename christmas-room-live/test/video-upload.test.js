@@ -75,6 +75,10 @@ after(async () => {
 });
 
 test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async () => {
+  const playerScriptResponse = await fetch(`${baseUrl}/letter-video-player.js`);
+  assert.equal(playerScriptResponse.status, 200);
+  assert.match(playerScriptResponse.headers.get("content-type"), /javascript/);
+
   const initialResponse = await fetch(`${baseUrl}/api/settings`);
   assert.equal(initialResponse.status, 200);
   const initialSettings = await initialResponse.json();
@@ -154,7 +158,7 @@ test("static export includes referenced uploaded MP4s", () => {
     for (const file of ["server.js", "export.js"]) {
       fs.copyFileSync(path.join(__dirname, "..", file), path.join(exportDirectory, file));
     }
-    for (const file of ["index.html", "styles.css", "home.css", "app.js"]) {
+    for (const file of ["index.html", "styles.css", "home.css", "letter-video-player.js", "app.js"]) {
       fs.writeFileSync(path.join(exportDirectory, file), "");
     }
     for (const file of ["bg.mp4", "poster.jpg", "music.mp3"]) {

@@ -666,6 +666,7 @@ const files = {
   "/dev.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/home.css": "text/css; charset=utf-8",
+  "/letter-video-player.js": "text/javascript; charset=utf-8",
   "/app.js": "text/javascript; charset=utf-8",
   "/dev.js": "text/javascript; charset=utf-8"
 };

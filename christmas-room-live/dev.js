@@ -281,13 +281,7 @@ function renderPreview() {
         frame.allow = "encrypted-media; fullscreen; picture-in-picture";
         wrapper.append(move, frame);
       } else if (video.type === "upload" && /^\/videos\/[a-f0-9]{16}\.mp4$/.test(video.src)) {
-        const player = document.createElement("video");
-        player.src = video.src;
-        player.controls = true;
-        player.playsInline = true;
-        player.preload = "metadata";
-        player.setAttribute("aria-label", video.name || `Uploaded video ${index + 1}`);
-        wrapper.append(move, player);
+        wrapper.append(move, window.createLetterVideoPlayer(video.src, video.name || `Uploaded video ${index + 1}`));
       } else {
         console.error("Skipping an invalid video in the letter preview.");
         continue;
