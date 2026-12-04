@@ -102,9 +102,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const letterStyles = await letterStylesResponse.text();
   assert.match(letterStyles, /\.letter-tiktok\s*\{[^}]*position:\s*relative/);
   assert.match(letterStyles, /\.letter-video-poster\s*\{/);
-  assert.match(letterStyles, /font-family:\s*"Mountains of Christmas"/);
+  assert.match(letterStyles, /font-family:\s*"Allura"/);
 
-  const letterFontResponse = await fetch(`${baseUrl}/fonts/MountainsofChristmas-Bold.ttf`);
+  const letterFontResponse = await fetch(`${baseUrl}/fonts/Allura-Regular.ttf`);
   assert.equal(letterFontResponse.status, 200);
   assert.match(letterFontResponse.headers.get("content-type"), /font\/ttf/);
   assert.ok((await letterFontResponse.arrayBuffer()).byteLength > 0);
@@ -249,7 +249,7 @@ test("static export includes referenced uploaded MP4s", () => {
     fs.mkdirSync(musicDirectory, { recursive: true });
     const fontDirectory = path.join(exportDirectory, "fonts");
     fs.mkdirSync(fontDirectory, { recursive: true });
-    fs.writeFileSync(path.join(fontDirectory, "MountainsofChristmas-Bold.ttf"), fontBytes);
+    fs.writeFileSync(path.join(fontDirectory, "Allura-Regular.ttf"), fontBytes);
     fs.writeFileSync(path.join(dataDirectory, "site-settings.json"), JSON.stringify({
       letterVideos: [{ type: "upload", src: `/videos/${videoName}`, name: "holiday.mp4" }],
       voiceMessageSrc: `/memory-audio/${audioName}`
@@ -289,7 +289,7 @@ test("static export includes referenced uploaded MP4s", () => {
     assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "gift-card.js")), true);
     assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "memory-ornament.js")), true);
     assert.deepEqual(
-      fs.readFileSync(path.join(exportDirectory, "dist", "fonts", "MountainsofChristmas-Bold.ttf")),
+      fs.readFileSync(path.join(exportDirectory, "dist", "fonts", "Allura-Regular.ttf")),
       fontBytes
     );
     assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "media", "starbucks-gift-card.webp")), true);

@@ -18,6 +18,7 @@ const els = {
 };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const smallScreen = window.matchMedia("(max-width: 768px)");
 
 function store(key, value) {
   try {
@@ -37,16 +38,19 @@ const sky = (() => {
   let flakes = [];
   let confetti = [];
   let frame = 0;
+  let lastFrame = 0;
   const snowOn = true; // always snowing
 
   function resize() {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, smallScreen.matches ? 1 : 2);
     width = window.innerWidth;
     height = window.innerHeight;
     els.sky.width = width * ratio;
     els.sky.height = height * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const count = Math.round(Math.min(140, Math.max(40, width / 11)));
+    const count = smallScreen.matches
+      ? Math.round(Math.min(30, Math.max(20, width / 15)))
+      : Math.round(Math.min(140, Math.max(40, width / 11)));
     flakes = Array.from({ length: count }, () => makeFlake(true));
   }
 
@@ -84,6 +88,11 @@ const sky = (() => {
 
   let last = 0;
   function tick(now) {
+    if (smallScreen.matches && now - lastFrame < 1000 / 30) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    lastFrame = now;
     const dt = Math.min((now - last) / 1000 || 0.016, 0.05);
     last = now;
     ctx.clearRect(0, 0, width, height);
@@ -144,6 +153,16 @@ const sky = (() => {
 
 /* ---------- background video (YouTube, muted, looping) ---------- */
 
+function shouldUseStaticBackdrop() {
+  const connection = navigator.connection;
+  return reducedMotion.matches || smallScreen.matches || connection?.saveData ||
+    /^(slow-2g|2g)$/.test(connection?.effectiveType || "");
+}
+
+function showStaticBackdrop() {
+  $("#video-bg").classList.add("is-static");
+}
+
 function youtubeId(value) {
   try {
     const url = new URL(value);
@@ -159,8 +178,10 @@ function youtubeId(value) {
 }
 
 function startLocalVideo() {
-  const saveData = navigator.connection && navigator.connection.saveData;
-  if (saveData) return;
+  if (shouldUseStaticBackdrop()) {
+    showStaticBackdrop();
+    return;
+  }
   const holder = $("#video-bg");
   const video = document.createElement("video");
   video.muted = true;
@@ -181,13 +202,16 @@ function startLocalVideo() {
 }
 
 function startVideo(value) {
+  if (shouldUseStaticBackdrop()) {
+    showStaticBackdrop();
+    return;
+  }
   if (!value) {
     startLocalVideo();
     return;
   }
   const id = youtubeId(value || "");
-  const saveData = navigator.connection && navigator.connection.saveData;
-  if (!id || saveData) return;
+  if (!id) return;
 
   const script = document.createElement("script");
   script.src = "https://www.youtube.com/iframe_api";

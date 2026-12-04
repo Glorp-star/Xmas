@@ -767,7 +767,7 @@ const files = {
   "/gift-card.js": "text/javascript; charset=utf-8",
   "/memory-ornament.js": "text/javascript; charset=utf-8",
   "/letter-video-player.js": "text/javascript; charset=utf-8",
-  "/fonts/MountainsofChristmas-Bold.ttf": "font/ttf",
+  "/fonts/Allura-Regular.ttf": "font/ttf",
   "/app.js": "text/javascript; charset=utf-8",
   "/dev.js": "text/javascript; charset=utf-8"
 };

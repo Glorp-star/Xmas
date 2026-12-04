@@ -64,13 +64,7 @@
     back.append(makeElement("span", "gift-card-back-brand", "STARBUCKS"));
     back.append(makeElement("span", "gift-card-back-message", "A warm little treat"));
     const scratchArea = makeElement("div", "gift-card-scratch-area");
-    const characters = Array.from(code.trim());
-    const charactersPerLine = Math.ceil(characters.length / 3);
-    const codeLines = [];
-    for (let index = 0; index < characters.length; index += charactersPerLine) {
-      codeLines.push(characters.slice(index, index + charactersPerLine).join(""));
-    }
-    const codeOutput = makeElement("output", "gift-card-code", codeLines.join("\n"));
+    const codeOutput = makeElement("output", "gift-card-code", code.trim().replace(/\s+/g, ""));
     codeOutput.setAttribute("aria-hidden", "true");
     const scratchCanvas = makeElement("canvas", "gift-card-scratch");
     scratchCanvas.setAttribute("role", "img");
