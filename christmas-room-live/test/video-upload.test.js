@@ -86,6 +86,10 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(playerScriptResponse.status, 200);
   assert.match(playerScriptResponse.headers.get("content-type"), /javascript/);
 
+  const letterStylesResponse = await fetch(`${baseUrl}/home.css`);
+  assert.equal(letterStylesResponse.status, 200);
+  assert.match(await letterStylesResponse.text(), /\.letter-tiktok\s*\{[^}]*position:\s*relative/);
+
   const songResponse = await fetch(`${baseUrl}/media/music/Jingle%20Bells_spotdown.org.mp3`, { method: "HEAD" });
   assert.equal(songResponse.status, 200);
   assert.match(songResponse.headers.get("content-type"), /audio\/mpeg/);
