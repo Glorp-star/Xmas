@@ -348,6 +348,7 @@ const videoLightbox = (() => {
     }
 
     dialog.close();
+    current.wrapper.classList.remove("is-expanded");
     current.placeholder.replaceWith(current.wrapper);
     active = null;
     current.video.focus({ preventScroll: true });
@@ -375,6 +376,7 @@ const videoLightbox = (() => {
       active = { wrapper, video, placeholder, closing: false, openAnimation: null };
       dialog.showModal();
       dialog.append(wrapper);
+      wrapper.classList.add("is-expanded");
       closeButton.focus({ preventScroll: true });
 
       video.play().catch(error => {
