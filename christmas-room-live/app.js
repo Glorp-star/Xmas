@@ -559,9 +559,11 @@ function startCountdown(settings) {
     setValue(els.hours, pad(hours));
     setValue(els.minutes, pad(minutes));
     setValue(els.seconds, pad(seconds));
+    els.countdown.hidden = false;
 
     const sleeps = Math.ceil(remaining / 86400000);
     els.footnote.textContent = `${sleeps} ${sleeps === 1 ? "sleep" : "sleeps"} until ${targetLabel}.`;
+    els.footnote.hidden = false;
     document.title = `${days}d ${hours}h ${minutes}m · Christmas is on its way`;
 
     // Screen readers get one calm update a minute instead of every second.

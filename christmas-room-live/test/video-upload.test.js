@@ -80,6 +80,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const indexHtml = await indexResponse.text();
   assert.match(indexHtml, /Jingle%20Bells_spotdown\.org\.mp3/);
   assert.match(indexHtml, /id="christmas-song"[^>]*loop/);
+  assert.match(indexHtml, /id="countdown"[^>]*hidden/);
+  assert.match(indexHtml, /id="countdown-footnote"[^>]*hidden/);
   assert.doesNotMatch(indexHtml, /id="share-button"/);
   assert.doesNotMatch(indexHtml, /id="music-player"|id="music-reopen"/);
 
