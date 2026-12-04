@@ -315,17 +315,27 @@ const videoLightbox = (() => {
     ], { duration: 380, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "both" });
   }
 
+  function animateBackTo(element, from, to) {
+    if (reducedMotion.matches || typeof element.animate !== "function" || !from.width || !from.height) return null;
+    return element.animate([
+      { transformOrigin: "top left", transform: "translate(0, 0) scale(1, 1)" },
+      {
+        transformOrigin: "top left",
+        transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`
+      }
+    ], { duration: 380, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "both" });
+  }
+
   async function close() {
     const current = active;
     if (!current || current.closing) return;
     current.closing = true;
     current.video.pause();
-    const from = current.wrapper.getBoundingClientRect();
     current.openAnimation?.cancel();
 
-    const animation = animateBetween(
+    const animation = animateBackTo(
       current.wrapper,
-      from,
+      current.wrapper.getBoundingClientRect(),
       current.placeholder.getBoundingClientRect()
     );
     if (animation) {
