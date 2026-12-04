@@ -37,6 +37,7 @@ preview updates as you type, and `Ctrl/Cmd+S` saves.
 
 At countdown zero, the site plays the local **Jingle Bells** track on loop. If a browser blocks
 autoplay, it shows a single button to start the song.
+Visitors can also pick a tiny holiday mission and get another one whenever they like.
 
 ## Deploying
 

@@ -604,6 +604,31 @@ function playChristmasSong() {
 
 els.songRetry.addEventListener("click", playChristmasSong);
 
+const holidayMissions = [
+  "Spot three things that feel like Christmas.",
+  "Invent a new name for a snowman.",
+  "Draw a gingerbread house with a ridiculous roof.",
+  "Send someone a quick message to say you’re thinking of them.",
+  "Find the coziest spot in the room and enjoy one song.",
+  "Make up a brand-new hot chocolate flavor.",
+  "Imagine your perfect snow day, down to the tiniest detail.",
+  "Give a nearby decoration a little pep talk."
+];
+const missionButton = $("#holiday-mission-button");
+const missionResult = $("#holiday-mission-result");
+let previousMission = -1;
+
+missionButton.addEventListener("click", () => {
+  let index;
+  do {
+    index = Math.floor(Math.random() * holidayMissions.length);
+  } while (index === previousMission);
+  previousMission = index;
+  missionResult.textContent = holidayMissions[index];
+  missionResult.hidden = false;
+  missionButton.textContent = "Pick another mission";
+});
+
 // The live server answers /api/settings; a static copy of the site reads /settings.json instead.
 function loadSettings() {
   const get = url => fetch(url, { cache: "no-store" }).then(response => {
