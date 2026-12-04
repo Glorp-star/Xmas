@@ -86,10 +86,45 @@
     section.append(openButton, dialog);
 
     const context = scratchCanvas.getContext("2d", { willReadFrequently: true });
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let revealed = false;
     let scratching = false;
     let scratchChecks = 0;
     let foilReady = false;
+    let openingAnimation = null;
+    let closing = false;
+
+    function animateCard(element, from, to, reverse = false) {
+      if (reducedMotion.matches || typeof element.animate !== "function" || !from.width || !from.height || !to.width || !to.height) return null;
+      const startTransform = reverse
+        ? "translate(0, 0) scale(1, 1)"
+        : `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+      const endTransform = reverse
+        ? `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`
+        : "translate(0, 0) scale(1, 1)";
+      return element.animate([
+        { transformOrigin: "top left", transform: startTransform },
+        { transformOrigin: "top left", transform: endTransform }
+      ], { duration: 380, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "both" });
+    }
+
+    async function closeDialog() {
+      if (!dialog.open || closing) return;
+      closing = true;
+      openingAnimation?.cancel();
+      openingAnimation = null;
+      const animation = animateCard(stage, stage.getBoundingClientRect(), teaserImage.getBoundingClientRect(), true);
+      if (animation) {
+        try {
+          await animation.finished;
+        } catch {
+          // The animation may be cancelled if the page is dismissed.
+        }
+        animation.cancel();
+      }
+      if (dialog.open) dialog.close();
+      closing = false;
+    }
 
     function revealCode() {
       if (revealed) return;
@@ -172,16 +207,34 @@
     }
 
     openButton.addEventListener("click", () => {
+      if (dialog.open || closing) return;
       setFlipped(false);
+      const start = teaserImage.getBoundingClientRect();
       dialog.showModal();
       window.requestAnimationFrame(drawFoil);
+      window.requestAnimationFrame(() => {
+        if (!dialog.open || closing) return;
+        const animation = animateCard(stage, start, stage.getBoundingClientRect());
+        if (!animation) return;
+        openingAnimation = animation;
+        animation.finished.then(() => {
+          if (openingAnimation === animation) {
+            animation.cancel();
+            openingAnimation = null;
+          }
+        }, () => {});
+      });
       closeButton.focus({ preventScroll: true });
     });
-    closeButton.addEventListener("click", () => dialog.close());
+    closeButton.addEventListener("click", closeDialog);
     flipButton.addEventListener("click", () => setFlipped(!stage.classList.contains("is-flipped")));
     revealButton.addEventListener("click", revealCode);
     dialog.addEventListener("click", event => {
-      if (event.target === dialog) dialog.close();
+      if (event.target === dialog) closeDialog();
+    });
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      closeDialog();
     });
     dialog.addEventListener("close", () => setFlipped(false));
 
