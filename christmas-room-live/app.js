@@ -11,20 +11,8 @@ const els = {
   srStatus: $("#countdown-sr"),
   shareButton: $("#share-button"),
   sky: $("#sky"),
-  musicPlayer: $("#music-player"),
-  musicCollapse: $("#music-collapse"),
-  musicReopen: $("#music-reopen"),
-  musicTitle: $("#music-title"),
-  musicArtist: $("#music-artist"),
-  musicCount: $("#music-count"),
-  musicToggle: $("#music-toggle"),
-  musicPrevious: $("#music-previous"),
-  musicNext: $("#music-next"),
-  musicVolume: $("#music-volume"),
-  musicSeek: $("#music-seek"),
-  musicCurrent: $("#music-current"),
-  musicDuration: $("#music-duration"),
-  musicStatus: $("#music-status")
+  songRetry: $("#song-retry"),
+  songStatus: $("#song-status")
 };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -415,6 +403,7 @@ function startCountdown(settings) {
     const remaining = target.getTime() - Date.now();
     if (remaining <= 0) {
       window.clearInterval(timer);
+      playChristmasSong();
       showAfterMessage(settings);
       return;
     }
@@ -469,179 +458,24 @@ els.shareButton.addEventListener("click", async () => {
 
 /* ---------- boot ---------- */
 
-const backgroundMusic = $("#background-music");
-let musicTracks = [];
-let currentTrack = -1;
-let awaitingMusicGesture = false;
-backgroundMusic.volume = Number(els.musicVolume.value);
+const christmasSong = $("#christmas-song");
+christmasSong.loop = true;
 
-function clearMusicGestureListeners() {
-  awaitingMusicGesture = false;
-  document.removeEventListener("pointerdown", startMusicFromGesture);
-  document.removeEventListener("keydown", startMusicFromGesture);
-}
-
-function startMusicFromGesture(event) {
-  if (event.target instanceof Element && event.target.closest("#music-player, #music-reopen")) return;
-  if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
-  if (!awaitingMusicGesture) return;
-
-  clearMusicGestureListeners();
-  backgroundMusic.play().catch(error => {
-    setMusicPlaying(false);
-    console.error("Could not start music after visitor interaction:", error);
-    els.musicStatus.textContent = "Could not start music. Press Play to try again.";
+function playChristmasSong() {
+  els.songRetry.hidden = true;
+  els.songStatus.textContent = "";
+  christmasSong.play().catch(error => {
+    if (error.name === "NotAllowedError") {
+      els.songStatus.textContent = "Your browser blocked autoplay. Tap the button to play Jingle Bells.";
+      els.songRetry.hidden = false;
+      return;
+    }
+    console.error("Could not play Jingle Bells:", error);
+    els.songStatus.textContent = "Jingle Bells could not be played.";
   });
 }
 
-function waitForMusicGesture() {
-  if (awaitingMusicGesture) return;
-  awaitingMusicGesture = true;
-  els.musicStatus.textContent = "Your browser blocked autoplay. Tap or click anywhere to start music, or press Play.";
-  document.addEventListener("pointerdown", startMusicFromGesture);
-  document.addEventListener("keydown", startMusicFromGesture);
-}
-
-function formatTime(seconds) {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const minutes = Math.floor(seconds / 60);
-  const remainder = Math.floor(seconds % 60).toString().padStart(2, "0");
-  return `${minutes}:${remainder}`;
-}
-
-function setMusicPlaying(isPlaying) {
-  els.musicToggle.textContent = isPlaying ? "Pause" : "Play";
-  els.musicToggle.setAttribute("aria-label", isPlaying ? "Pause music" : "Play music");
-  els.musicToggle.setAttribute("aria-pressed", String(isPlaying));
-  els.musicPlayer.classList.toggle("is-playing", isPlaying);
-  els.musicReopen.classList.toggle("is-playing", isPlaying);
-  els.musicReopen.setAttribute("aria-label", isPlaying ? "Open music player; music is playing" : "Open music player");
-}
-
-function setMusicPlayerOpen(isOpen) {
-  els.musicPlayer.hidden = !isOpen;
-  els.musicReopen.hidden = isOpen;
-  (isOpen ? els.musicCollapse : els.musicReopen).focus();
-}
-
-function selectTrack(index, autoplay) {
-  currentTrack = (index + musicTracks.length) % musicTracks.length;
-  const track = musicTracks[currentTrack];
-  backgroundMusic.pause();
-  backgroundMusic.src = `/media/music/${encodeURIComponent(track.file)}`;
-  backgroundMusic.load();
-  els.musicTitle.textContent = track.title;
-  els.musicTitle.classList.remove("is-changing");
-  void els.musicTitle.offsetWidth;
-  els.musicTitle.classList.add("is-changing");
-  els.musicArtist.textContent = track.artist || "Artist unavailable";
-  els.musicCount.textContent = `${currentTrack + 1} of ${musicTracks.length}`;
-  els.musicSeek.value = "0";
-  els.musicSeek.max = "0";
-  els.musicSeek.disabled = true;
-  els.musicCurrent.textContent = "0:00";
-  els.musicDuration.textContent = "0:00";
-  els.musicStatus.textContent = "";
-  setMusicPlaying(false);
-
-  if (autoplay) {
-    backgroundMusic.play().catch(error => {
-      setMusicPlaying(false);
-      if (error.name === "NotAllowedError") {
-        waitForMusicGesture();
-        return;
-      }
-      console.error("Could not autoplay music:", error);
-      els.musicStatus.textContent = "Could not start music. Press Play to try again.";
-    });
-  }
-}
-
-function loadMusicPlayer() {
-  fetch("/music.json", { cache: "no-store" })
-    .then(response => {
-      if (!response.ok) throw new Error(`Music list request failed (${response.status}).`);
-      return response.json();
-    })
-    .then(tracks => {
-      if (!Array.isArray(tracks) || tracks.length === 0 || tracks.some(track =>
-        !track || typeof track.title !== "string" || !track.title.trim() ||
-        typeof track.artist !== "string" || !track.artist.trim() ||
-        typeof track.file !== "string" || !/\.mp3$/i.test(track.file) ||
-        track.file !== track.file.split(/[\\/]/).pop()
-      )) {
-        throw new Error("The music list is empty or invalid.");
-      }
-      musicTracks = tracks;
-      els.musicPlayer.hidden = false;
-      els.musicPrevious.disabled = false;
-      els.musicToggle.disabled = false;
-      els.musicNext.disabled = false;
-      els.musicVolume.disabled = false;
-      selectTrack(0, true);
-    })
-    .catch(error => {
-      console.error("Could not load music:", error);
-      els.musicPlayer.hidden = false;
-      els.musicTitle.textContent = "Music unavailable";
-      els.musicStatus.textContent = "Could not load the song list. Refresh the page to try again.";
-      els.musicPrevious.disabled = true;
-      els.musicToggle.disabled = true;
-      els.musicNext.disabled = true;
-      els.musicVolume.disabled = true;
-    });
-}
-
-els.musicCollapse.addEventListener("click", () => setMusicPlayerOpen(false));
-els.musicReopen.addEventListener("click", () => setMusicPlayerOpen(true));
-
-els.musicToggle.addEventListener("click", () => {
-  if (backgroundMusic.paused) {
-    backgroundMusic.play().catch(() => {
-      setMusicPlaying(false);
-      els.musicStatus.textContent = "Could not play this song. Try another track.";
-    });
-  } else {
-    backgroundMusic.pause();
-  }
-});
-
-els.musicPrevious.addEventListener("click", () => selectTrack(currentTrack - 1, true));
-els.musicNext.addEventListener("click", () => selectTrack(currentTrack + 1, true));
-
-els.musicVolume.addEventListener("input", () => {
-  backgroundMusic.volume = Number(els.musicVolume.value);
-});
-
-els.musicSeek.addEventListener("input", () => {
-  if (Number.isFinite(backgroundMusic.duration)) {
-    backgroundMusic.currentTime = Number(els.musicSeek.value);
-  }
-});
-
-backgroundMusic.addEventListener("play", () => {
-  clearMusicGestureListeners();
-  els.musicStatus.textContent = "";
-  setMusicPlaying(true);
-});
-backgroundMusic.addEventListener("pause", () => setMusicPlaying(false));
-backgroundMusic.addEventListener("ended", () => selectTrack(currentTrack + 1, true));
-backgroundMusic.addEventListener("loadedmetadata", () => {
-  if (!Number.isFinite(backgroundMusic.duration)) return;
-  els.musicSeek.max = String(Math.floor(backgroundMusic.duration));
-  els.musicSeek.disabled = false;
-  els.musicDuration.textContent = formatTime(backgroundMusic.duration);
-});
-backgroundMusic.addEventListener("timeupdate", () => {
-  els.musicSeek.value = String(Math.floor(backgroundMusic.currentTime));
-  els.musicCurrent.textContent = formatTime(backgroundMusic.currentTime);
-});
-backgroundMusic.addEventListener("error", () => {
-  setMusicPlaying(false);
-  els.musicStatus.textContent = "Could not load this song. Use Next to skip it.";
-});
-
-loadMusicPlayer();
+els.songRetry.addEventListener("click", playChristmasSong);
 
 // The live server answers /api/settings; a static copy of the site reads /settings.json instead.
 function loadSettings() {

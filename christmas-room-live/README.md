@@ -34,6 +34,9 @@ space. Drag the bottom handle or use its arrow keys, confirm the size, then save
 Photos can be placed on the countdown page or letter (with size and tilt controls). A live
 preview updates as you type, and `Ctrl/Cmd+S` saves.
 
+At countdown zero, the site plays the local **Jingle Bells** track on loop. If a browser blocks
+autoplay, it shows a single button to start the song.
+
 ## Deploying
 
 - Without MongoDB, settings and uploaded files live in `data/`; keep that folder on persistent storage.
@@ -45,7 +48,7 @@ preview updates as you type, and `Ctrl/Cmd+S` saves.
 ## Free hosting (static copy)
 
 Run `npm run export` to build a `dist` folder: the whole site as plain files, with your saved
-wording, photos, and locally stored videos. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
+wording, photos, videos, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
 Create > Drag and drop). To change things later, run `npm start`, edit at /dev, save, run
 `npm run export` again and re-upload. You can also edit `settings.json` in `dist` with a text editor.
 

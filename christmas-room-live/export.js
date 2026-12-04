@@ -9,16 +9,12 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "media"), { recursive: true });
 
 for (const file of ["index.html", "styles.css", "home.css", "letter-video-player.js", "app.js"]) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
-for (const file of ["bg.mp4", "poster.jpg", "music.mp3"]) fs.copyFileSync(path.join(__dirname, "media", file), path.join(out, "media", file));
-fs.copyFileSync(path.join(__dirname, "music.json"), path.join(out, "music.json"));
+for (const file of ["bg.mp4", "poster.jpg"]) fs.copyFileSync(path.join(__dirname, "media", file), path.join(out, "media", file));
 const musicSource = path.join(__dirname, "media", "music");
 const musicOutput = path.join(out, "media", "music");
 fs.mkdirSync(musicOutput, { recursive: true });
-for (const entry of fs.readdirSync(musicSource, { withFileTypes: true })) {
-  if (entry.isFile() && /\.mp3$/i.test(entry.name)) {
-    fs.copyFileSync(path.join(musicSource, entry.name), path.join(musicOutput, entry.name));
-  }
-}
+const christmasSong = "Jingle Bells_spotdown.org.mp3";
+fs.copyFileSync(path.join(musicSource, christmasSong), path.join(musicOutput, christmasSong));
 
 const settings = readSettings();
 fs.writeFileSync(path.join(out, "settings.json"), `${JSON.stringify(settings, null, 2)}\n`);

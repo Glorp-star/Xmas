@@ -531,8 +531,7 @@ function readRequestBody(request) {
 
 const mediaTypes = {
   "/media/bg.mp4": "video/mp4",
-  "/media/poster.jpg": "image/jpeg",
-  "/media/music.mp3": "audio/mpeg"
+  "/media/poster.jpg": "image/jpeg"
 };
 
 function serveMediaFile(request, response, file, contentType) {
@@ -662,7 +661,6 @@ async function serveUploadedVideo(request, response, name) {
 
 const files = {
   "/index.html": "text/html; charset=utf-8",
-  "/music.json": "application/json; charset=utf-8",
   "/dev.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/home.css": "text/css; charset=utf-8",

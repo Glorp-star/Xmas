@@ -75,9 +75,20 @@ after(async () => {
 });
 
 test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async () => {
+  const indexResponse = await fetch(`${baseUrl}/index.html`);
+  assert.equal(indexResponse.status, 200);
+  const indexHtml = await indexResponse.text();
+  assert.match(indexHtml, /Jingle%20Bells_spotdown\.org\.mp3/);
+  assert.match(indexHtml, /id="christmas-song"[^>]*loop/);
+  assert.doesNotMatch(indexHtml, /id="music-player"|id="music-reopen"/);
+
   const playerScriptResponse = await fetch(`${baseUrl}/letter-video-player.js`);
   assert.equal(playerScriptResponse.status, 200);
   assert.match(playerScriptResponse.headers.get("content-type"), /javascript/);
+
+  const songResponse = await fetch(`${baseUrl}/media/music/Jingle%20Bells_spotdown.org.mp3`, { method: "HEAD" });
+  assert.equal(songResponse.status, 200);
+  assert.match(songResponse.headers.get("content-type"), /audio\/mpeg/);
 
   const initialResponse = await fetch(`${baseUrl}/api/settings`);
   assert.equal(initialResponse.status, 200);
@@ -149,7 +160,8 @@ test("static export includes referenced uploaded MP4s", () => {
 
   try {
     fs.mkdirSync(path.join(dataDirectory, "videos"), { recursive: true });
-    fs.mkdirSync(path.join(exportDirectory, "media", "music"), { recursive: true });
+    const musicDirectory = path.join(exportDirectory, "media", "music");
+    fs.mkdirSync(musicDirectory, { recursive: true });
     fs.writeFileSync(path.join(dataDirectory, "site-settings.json"), JSON.stringify({
       letterVideos: [{ type: "upload", src: `/videos/${videoName}`, name: "holiday.mp4" }]
     }));
@@ -161,11 +173,10 @@ test("static export includes referenced uploaded MP4s", () => {
     for (const file of ["index.html", "styles.css", "home.css", "letter-video-player.js", "app.js"]) {
       fs.writeFileSync(path.join(exportDirectory, file), "");
     }
-    for (const file of ["bg.mp4", "poster.jpg", "music.mp3"]) {
+    for (const file of ["bg.mp4", "poster.jpg"]) {
       fs.writeFileSync(path.join(exportDirectory, "media", file), "");
     }
-    fs.writeFileSync(path.join(exportDirectory, "music.json"), "[]");
-    fs.writeFileSync(path.join(exportDirectory, "media", "music", "track.mp3"), "");
+    fs.writeFileSync(path.join(musicDirectory, "Jingle Bells_spotdown.org.mp3"), "test song bytes");
 
     const result = spawnSync(process.execPath, [path.join(exportDirectory, "export.js")], {
       cwd: exportDirectory,
@@ -181,6 +192,12 @@ test("static export includes referenced uploaded MP4s", () => {
       fs.readFileSync(path.join(exportDirectory, "dist", "videos", videoName)),
       videoBytes
     );
+    assert.equal(
+      fs.readFileSync(path.join(exportDirectory, "dist", "media", "music", "Jingle Bells_spotdown.org.mp3"), "utf8"),
+      "test song bytes"
+    );
+    assert.deepEqual(fs.readdirSync(path.join(exportDirectory, "dist", "media", "music")), ["Jingle Bells_spotdown.org.mp3"]);
+    assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "music.json")), false);
   } finally {
     fs.rmSync(exportDirectory, { recursive: true, force: true });
   }
