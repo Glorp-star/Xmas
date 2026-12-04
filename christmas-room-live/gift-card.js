@@ -12,6 +12,11 @@
     return typeof value === "string" ? value.trim().replace(/\s+/g, "") : "";
   }
 
+  function formatCardNumber(value) {
+    const number = cleanSecret(value);
+    return /^\d+$/.test(number) ? number.replace(/(\d{4})(?=\d)/g, "$1 ") : number;
+  }
+
   function createGiftCardPreview(code, pin) {
     if (!cleanSecret(code) && !cleanSecret(pin)) return null;
 
@@ -30,7 +35,7 @@
 
   function createGiftCard(code, pin) {
     const secrets = [
-      { id: "number", label: "Card number", value: cleanSecret(code) },
+      { id: "number", label: "Card number", value: formatCardNumber(code) },
       { id: "pin", label: "PIN", value: cleanSecret(pin) }
     ].filter(secret => secret.value);
     if (!secrets.length) return null;
