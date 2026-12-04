@@ -11,6 +11,8 @@ const mongoUri = process.env.MONGODB_URI || "";
 const settingsFile = path.join(dataDirectory, "site-settings.json");
 const photoDirectory = path.join(dataDirectory, "photos");
 const videoDirectory = path.join(dataDirectory, "videos");
+const memoryAudioDirectory = path.join(dataDirectory, "memory-audio");
+const DEFAULT_MEMORY_NOTE = "A little memory is waiting inside.";
 
 const TEXT_LIMITS = {
   countdownTitle: 160,
@@ -21,7 +23,8 @@ const TEXT_LIMITS = {
   buttonUrl: 500,
   recipientName: 60,
   backgroundVideo: 200,
-  giftCardCode: 120
+  giftCardCode: 120,
+  memoryNote: 500
 };
 
 const MAX_PHOTOS = 12;
@@ -29,9 +32,12 @@ const MAX_VIDEOS = 12;
 const MAX_LETTER_EXTRA_SPACE = 4000;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_MEMORY_AUDIO_BYTES = 3 * 1024 * 1024;
 const PHOTO_NAME = /^[a-f0-9]{16}\.(jpg|png|webp|gif)$/;
 const PHOTO_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
 const VIDEO_NAME = /^[a-f0-9]{16}\.mp4$/;
+const MEMORY_AUDIO_NAME = /^[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/;
+const MEMORY_AUDIO_TYPES = { webm: "audio/webm", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4" };
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -81,6 +87,9 @@ function defaultSettings() {
     buttonLabel: "",
     buttonUrl: "",
     giftCardCode: "",
+    memoryNote: DEFAULT_MEMORY_NOTE,
+    memoryPhotoSrc: "",
+    voiceMessageSrc: "",
     letterVideos: [],
     letterExtraSpace: 0,
     photos: []
@@ -186,6 +195,29 @@ async function loadPhoto(name) {
   }
   try {
     return fs.readFileSync(path.join(photoDirectory, name));
+  } catch {
+    return null;
+  }
+}
+
+async function saveMemoryAudio(name, type, buffer) {
+  if (mongoUri) {
+    const db = await getDb();
+    await db.collection("memoryAudio").insertOne({ _id: name, type, data: buffer, createdAt: new Date() });
+    return;
+  }
+  fs.mkdirSync(memoryAudioDirectory, { recursive: true });
+  fs.writeFileSync(path.join(memoryAudioDirectory, name), buffer);
+}
+
+async function loadMemoryAudio(name) {
+  if (mongoUri) {
+    const db = await getDb();
+    const doc = await db.collection("memoryAudio").findOne({ _id: name });
+    return doc ? Buffer.from(doc.data.buffer) : null;
+  }
+  try {
+    return fs.readFileSync(path.join(memoryAudioDirectory, name));
   } catch {
     return null;
   }
@@ -315,7 +347,9 @@ function parseSettings(body) {
   settings.letterExtraSpace = letterExtraSpace;
 
   for (const [field, limit] of Object.entries(TEXT_LIMITS)) {
-    const value = input[field] === undefined ? "" : input[field];
+    const value = input[field] === undefined
+      ? field === "memoryNote" ? DEFAULT_MEMORY_NOTE : ""
+      : input[field];
     if (typeof value !== "string" || value.length > limit) {
       throw new SettingsValidationError("One or more text fields are invalid or too long.");
     }
@@ -350,6 +384,23 @@ function parseSettings(body) {
   }
 
   settings.photos = parsePhotos(input.photos);
+  const memoryPhotoSrc = input.memoryPhotoSrc === undefined ? "" : input.memoryPhotoSrc;
+  if (typeof memoryPhotoSrc !== "string" || (memoryPhotoSrc && (
+    !/^\/photos\/[a-f0-9]{16}\.(jpg|png|webp|gif)$/.test(memoryPhotoSrc) ||
+    !settings.photos.some(photo => photo.src === memoryPhotoSrc)
+  ))) {
+    throw new SettingsValidationError("Choose a photo that has already been added to the letter.");
+  }
+  settings.memoryPhotoSrc = memoryPhotoSrc;
+
+  const voiceMessageSrc = input.voiceMessageSrc === undefined ? "" : input.voiceMessageSrc;
+  if (typeof voiceMessageSrc !== "string" || (voiceMessageSrc && (
+    !voiceMessageSrc.startsWith("/memory-audio/") ||
+    !MEMORY_AUDIO_NAME.test(voiceMessageSrc.slice("/memory-audio/".length))
+  ))) {
+    throw new SettingsValidationError("The voice message is not valid.");
+  }
+  settings.voiceMessageSrc = voiceMessageSrc;
   return settings;
 }
 
@@ -450,6 +501,27 @@ async function removeUnusedPhotos(settings) {
   });
 }
 
+async function removeUnusedMemoryAudio(settings) {
+  const used = settings.voiceMessageSrc
+    ? new Set([settings.voiceMessageSrc.slice("/memory-audio/".length)])
+    : new Set();
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  if (mongoUri) {
+    const db = await getDb();
+    await db.collection("memoryAudio").deleteMany({ _id: { $nin: [...used] }, createdAt: { $lt: new Date(cutoff) } });
+    return;
+  }
+  fs.readdir(memoryAudioDirectory, (error, names) => {
+    if (error) return;
+    for (const name of names) {
+      const file = path.join(memoryAudioDirectory, name);
+      fs.stat(file, (statError, stat) => {
+        if (!statError && !used.has(name) && stat.mtimeMs < cutoff) fs.unlink(file, () => {});
+      });
+    }
+  });
+}
+
 async function removeUnusedVideos(settings) {
   const used = new Set(settings.letterVideos.filter(video => video.type === "upload").map(video => video.src.slice("/videos/".length)));
   const cutoff = Date.now() - 60 * 60 * 1000;
@@ -511,6 +583,20 @@ function sniffImage(buffer) {
 
 function sniffVideo(buffer) {
   return buffer.length >= 12 && buffer.subarray(4, 8).toString("ascii") === "ftyp";
+}
+
+function sniffMemoryAudio(buffer) {
+  if (buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return "webm";
+  if (buffer.length >= 4 && buffer.subarray(0, 4).toString("ascii") === "OggS") return "ogg";
+  if (buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WAVE") return "wav";
+  if (buffer.length >= 3 && buffer.subarray(0, 3).toString("ascii") === "ID3") return "mp3";
+  if (buffer.length >= 2) {
+    for (let index = 0; index < Math.min(buffer.length - 1, 16); index += 1) {
+      if (buffer[index] === 0xff && (buffer[index + 1] & 0xe0) === 0xe0) return "mp3";
+    }
+  }
+  if (buffer.length >= 12 && buffer.subarray(4, 8).toString("ascii") === "ftyp") return "m4a";
+  return null;
 }
 
 function readRequestBody(request) {
@@ -668,6 +754,7 @@ const files = {
   "/styles.css": "text/css; charset=utf-8",
   "/home.css": "text/css; charset=utf-8",
   "/gift-card.js": "text/javascript; charset=utf-8",
+  "/memory-ornament.js": "text/javascript; charset=utf-8",
   "/letter-video-player.js": "text/javascript; charset=utf-8",
   "/app.js": "text/javascript; charset=utf-8",
   "/dev.js": "text/javascript; charset=utf-8"
@@ -735,6 +822,7 @@ const server = http.createServer(async (request, response) => {
       await writeSettings(settings);
       removeUnusedPhotos(settings).catch(error => console.error("Photo cleanup failed:", error.message));
       removeUnusedVideos(settings).catch(error => console.error("Video cleanup failed:", error.message));
+      removeUnusedMemoryAudio(settings).catch(error => console.error("Voice-message cleanup failed:", error.message));
       sendJson(response, 200, settings);
     } catch (error) {
       const isClientError = error instanceof SyntaxError || error instanceof SettingsValidationError;
@@ -783,6 +871,23 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
+  if (pathname === "/api/memory-audio" && request.method === "POST") {
+    if (!protectAdmin(request, response)) return;
+    try {
+      const buffer = await readBinaryBody(request, MAX_MEMORY_AUDIO_BYTES, "That voice message is too large (3 MB max).");
+      const type = sniffMemoryAudio(buffer);
+      if (!type) throw new SettingsValidationError("Please choose a supported audio recording.");
+      const name = `${crypto.randomBytes(8).toString("hex")}.${type}`;
+      await saveMemoryAudio(name, type, buffer);
+      sendJson(response, 200, { src: `/memory-audio/${name}` });
+    } catch (error) {
+      const isClientError = error instanceof SettingsValidationError;
+      if (!isClientError) console.error("Could not save voice message:", error);
+      send(response, isClientError ? 400 : 500, isClientError ? error.message : "Could not save the voice message.");
+    }
+    return;
+  }
+
   if (pathname.startsWith("/photos/") && (request.method === "GET" || request.method === "HEAD")) {
     const name = pathname.slice("/photos/".length);
     if (!PHOTO_NAME.test(name)) return send(response, 404, "Not found.");
@@ -808,6 +913,22 @@ const server = http.createServer(async (request, response) => {
       if (!response.headersSent) send(response, 503, "The video is not available right now.");
       else response.destroy();
     }
+    return;
+  }
+
+  if (pathname.startsWith("/memory-audio/") && (request.method === "GET" || request.method === "HEAD")) {
+    const name = pathname.slice("/memory-audio/".length);
+    if (!MEMORY_AUDIO_NAME.test(name)) return send(response, 404, "Not found.");
+    loadMemoryAudio(name).then(content => {
+      if (!content) return send(response, 404, "Not found.");
+      send(response, 200, request.method === "HEAD" ? "" : content, MEMORY_AUDIO_TYPES[name.split(".")[1]], {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "Content-Length": content.length
+      });
+    }).catch(error => {
+      console.error("Could not load voice message:", error.message);
+      send(response, 503, "Not available right now.");
+    });
     return;
   }
 

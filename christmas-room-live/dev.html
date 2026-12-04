@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/home.css">
     <script src="/gift-card.js" defer></script>
+    <script src="/memory-ornament.js" defer></script>
     <script src="/letter-video-player.js" defer></script>
     <script src="/dev.js" defer></script>
   </head>
@@ -114,6 +115,33 @@
               <input name="giftCardCode" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Add the code for your gift">
               <small>This code can be revealed by anyone who opens the public letter and scratches the card. Scratching is just for fun, not security. Leave this empty to hide the gift.</small>
             </label>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend>Memory ornament</legend>
+            <small class="field-hint">Add a short note and, if you like, a photo and voice message to a little ornament in the letter.</small>
+            <label class="field">
+              <span class="field-head"><span>Memory note</span><span class="counter" data-for="memoryNote"></span></span>
+              <textarea name="memoryNote" rows="3" maxlength="500"></textarea>
+            </label>
+            <label class="field">
+              <span class="field-head"><span>Photo inside the ornament</span></span>
+              <select name="memoryPhotoSrc" id="memory-photo-select">
+                <option value="">No photo</option>
+              </select>
+            </label>
+            <div class="field">
+              <span class="field-head"><span>Voice message</span></span>
+              <div class="memory-audio-actions">
+                <button class="ghost-button" id="record-memory" type="button">Record a message</button>
+                <button class="ghost-button" id="stop-memory-recording" type="button" hidden>Stop recording</button>
+                <label class="ghost-button upload-button">Upload audio<input id="memory-audio-input" type="file" accept="audio/*"></label>
+                <button class="ghost-button" id="remove-memory-audio" type="button" hidden>Remove voice message</button>
+              </div>
+              <audio id="memory-audio-preview" controls preload="none" hidden></audio>
+              <p class="field-hint" id="memory-audio-status" role="status" aria-live="polite"></p>
+              <small>Recording needs microphone permission. Keep it under 30 seconds and 3 MB. You can also upload an audio file.</small>
+            </div>
           </fieldset>
 
           <fieldset class="settings-group">

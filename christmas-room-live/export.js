@@ -8,7 +8,7 @@ const out = path.join(__dirname, "dist");
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "media"), { recursive: true });
 
-for (const file of ["index.html", "styles.css", "home.css", "gift-card.js", "letter-video-player.js", "app.js"]) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
+for (const file of ["index.html", "styles.css", "home.css", "gift-card.js", "memory-ornament.js", "letter-video-player.js", "app.js"]) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
 for (const file of ["bg.mp4", "poster.jpg", "starbucks-gift-card.webp"]) fs.copyFileSync(path.join(__dirname, "media", file), path.join(out, "media", file));
 const musicSource = path.join(__dirname, "media", "music");
 const musicOutput = path.join(out, "media", "music");
@@ -39,5 +39,16 @@ if (usedVideos.size) {
     if (!fs.existsSync(source)) throw new Error(`Could not find uploaded video ${name} in the local data folder.`);
     fs.copyFileSync(source, path.join(out, "videos", name));
   }
+}
+
+if (settings.voiceMessageSrc) {
+  const audioName = path.basename(settings.voiceMessageSrc);
+  if (!settings.voiceMessageSrc.startsWith("/memory-audio/") || !/^[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(audioName)) {
+    throw new Error("The voice-message reference is invalid.");
+  }
+  const source = path.join(process.env.DATA_DIR || path.join(__dirname, "data"), "memory-audio", audioName);
+  if (!fs.existsSync(source)) throw new Error(`Could not find voice message ${audioName} in the local data folder.`);
+  fs.mkdirSync(path.join(out, "memory-audio"), { recursive: true });
+  fs.copyFileSync(source, path.join(out, "memory-audio", audioName));
 }
 console.log("Done. Upload the contents of the dist folder to your host.");

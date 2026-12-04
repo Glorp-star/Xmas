@@ -118,6 +118,26 @@
       ], { duration: 380, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "both" });
     }
 
+    function snowBurst() {
+      if (reducedMotion.matches) return;
+      const bounds = scratchArea.getBoundingClientRect();
+      const burst = makeElement("div", "gift-card-snow-burst");
+      burst.setAttribute("aria-hidden", "true");
+      for (let index = 0; index < 32; index += 1) {
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 28 + Math.random() * 90;
+        const flake = makeElement("span", "gift-card-snowflake", "❄");
+        flake.style.left = `${bounds.left + bounds.width / 2}px`;
+        flake.style.top = `${bounds.top + bounds.height / 2}px`;
+        flake.style.setProperty("--snow-x", `${Math.cos(angle) * distance}px`);
+        flake.style.setProperty("--snow-y", `${Math.sin(angle) * distance - 10}px`);
+        flake.style.setProperty("--snow-delay", `${Math.random() * 100}ms`);
+        burst.append(flake);
+      }
+      dialog.append(burst);
+      window.setTimeout(() => burst.remove(), 1500);
+    }
+
     async function closeDialog() {
       if (!dialog.open || closing) return;
       closing = true;
@@ -142,6 +162,7 @@
       codeOutput.removeAttribute("aria-hidden");
       instruction.textContent = "The code is showing. Rub away any silver still covering it.";
       status.textContent = "Most of the scratch coating is cleared.";
+      snowBurst();
     }
 
     function drawFoil() {

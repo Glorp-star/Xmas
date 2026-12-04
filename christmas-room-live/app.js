@@ -467,6 +467,9 @@ function fillLetter(settings) {
   const giftCard = window.createGiftCard(settings.giftCardCode);
   if (giftCard) giftCardContainer.append(giftCard);
 
+  const ornamentContainer = $("#memory-ornament-container");
+  ornamentContainer.replaceChildren(window.createMemoryOrnament(settings));
+
   const link = $("#after-link");
   if (settings.buttonLabel && settings.buttonUrl) {
     link.textContent = settings.buttonLabel;

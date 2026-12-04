@@ -37,6 +37,9 @@ preview updates as you type, and `Ctrl/Cmd+S` saves.
 Add an optional Starbucks gift-card code in /dev to show a scratch-to-reveal card below the
 letter videos. The reveal is a fun interaction, not security: anyone with the public letter can
 get the code.
+The letter also has a memory ornament: add a note, choose one of your uploaded photos, and record
+up to 30 seconds of audio in /dev or upload an audio file (3 MB maximum). The ornament opens to
+show the keepsake, and fully scratching the gift card triggers a brief snowfall burst.
 
 At countdown zero, the site plays the local **Jingle Bells** track on loop. If a browser blocks
 autoplay, it shows a single button to start the song.
@@ -44,7 +47,7 @@ autoplay, it shows a single button to start the song.
 ## Deploying
 
 - Without MongoDB, settings and uploaded files live in `data/`; keep that folder on persistent storage.
-- With MongoDB, settings, photos, and the gift-card code are stored in the database, and uploaded videos use GridFS.
+- With MongoDB, settings, photos, voice messages, and the gift-card code are stored in the database, and uploaded videos use GridFS.
 - Set `DEV_PASSWORD` in your host's environment and serve over HTTPS.
 - Five wrong admin sign-ins from one address lock it out for a minute.
 - `/healthz` returns `ok` for uptime checks.
@@ -52,7 +55,7 @@ autoplay, it shows a single button to start the song.
 ## Free hosting (static copy)
 
 Run `npm run export` to build a `dist` folder: the whole site as plain files, with your saved
-wording, photos, videos, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
+wording, photos, videos, voice message, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
 Create > Drag and drop). To change things later, run `npm start`, edit at /dev, save, run
 `npm run export` again and re-upload. You can also edit `settings.json` in `dist` with a text editor.
 

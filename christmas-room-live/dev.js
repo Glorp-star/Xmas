@@ -8,6 +8,13 @@ const tabs = [...document.querySelectorAll(".preview-tab")];
 
 const photoList = document.querySelector("#photo-list");
 const photoInput = document.querySelector("#photo-input");
+const memoryPhotoSelect = document.querySelector("#memory-photo-select");
+const memoryAudioInput = document.querySelector("#memory-audio-input");
+const memoryAudioPreview = document.querySelector("#memory-audio-preview");
+const memoryAudioStatus = document.querySelector("#memory-audio-status");
+const recordMemoryButton = document.querySelector("#record-memory");
+const stopMemoryRecordingButton = document.querySelector("#stop-memory-recording");
+const removeMemoryAudioButton = document.querySelector("#remove-memory-audio");
 const previewCard = document.querySelector("#preview-card");
 const videoList = document.querySelector("#letter-video-list");
 const videoInput = document.querySelector("#video-input");
@@ -25,6 +32,11 @@ const letterExtraOutput = document.querySelector("#letter-extra-output");
 
 let photos = [];
 let letterVideos = [];
+let voiceMessageSrc = "";
+let memoryRecorder = null;
+let memoryRecordingStream = null;
+let memoryRecordingTimeout = 0;
+let memoryAudioChunks = [];
 let letterExtraSpace = 0;
 let resizeDraft = null;
 let selectedPhoto = "";
@@ -64,7 +76,7 @@ function setFormValues(settings) {
   renderPreview();
 }
 
-const snapshot = () => JSON.stringify({ values: currentValues(), photos, letterVideos, letterExtraSpace });
+const snapshot = () => JSON.stringify({ values: currentValues(), photos, letterVideos, letterExtraSpace, voiceMessageSrc });
 
 function tikTokVideoId(value) {
   try {
@@ -291,6 +303,7 @@ function renderPreview() {
     paper.append(embeds);
     const giftCard = window.createGiftCardPreview(values.giftCardCode);
     if (giftCard) paper.append(giftCard);
+    paper.append(window.createMemoryOrnament({ ...values, photos, voiceMessageSrc }));
     if (values.buttonLabel && values.buttonUrl) paper.append(el("span", values.buttonLabel, "holiday-link"));
 
     const footer = el("div", "", "letter-foot");
@@ -418,6 +431,7 @@ function setMode(next) {
 }
 
 function renderPhotoList() {
+  renderMemoryPhotoChoices();
   photoList.replaceChildren();
   for (const photo of photos) {
     const row = el("div", "", "photo-row");
@@ -473,6 +487,133 @@ function renderPhotoList() {
     row.append(thumbImg, controls, remove);
     row.addEventListener("click", () => selectPhoto(photo.src));
     photoList.append(row);
+  }
+}
+
+function renderMemoryPhotoChoices() {
+  const selected = memoryPhotoSelect.value;
+  memoryPhotoSelect.replaceChildren();
+  const none = el("option", "No photo");
+  none.value = "";
+  memoryPhotoSelect.append(none);
+  photos.forEach((photo, index) => {
+    const option = el("option", `Photo ${index + 1}`);
+    option.value = photo.src;
+    memoryPhotoSelect.append(option);
+  });
+  memoryPhotoSelect.value = photos.some(photo => photo.src === selected) ? selected : "";
+}
+
+function setMemoryAudioPreview(src) {
+  memoryAudioPreview.pause();
+  if (src) {
+    memoryAudioPreview.src = src;
+    memoryAudioPreview.hidden = false;
+    removeMemoryAudioButton.hidden = false;
+  } else {
+    memoryAudioPreview.removeAttribute("src");
+    memoryAudioPreview.load();
+    memoryAudioPreview.hidden = true;
+    removeMemoryAudioButton.hidden = true;
+  }
+}
+
+function setMemoryAudioStatus(message, isError = false) {
+  memoryAudioStatus.textContent = message;
+  memoryAudioStatus.classList.toggle("is-error", isError);
+}
+
+async function uploadMemoryAudio(blob) {
+  if (blob.size > 3 * 1024 * 1024) throw new Error("That recording is too large. Keep it under 3 MB.");
+  setMemoryAudioStatus("Uploading voice message…");
+  memoryAudioInput.disabled = true;
+  recordMemoryButton.disabled = true;
+  try {
+    const response = await fetch("/api/memory-audio", {
+      method: "POST",
+      headers: blob.type ? { "Content-Type": blob.type } : {},
+      body: blob
+    });
+    if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
+    if (!response.ok) throw new Error((await response.text()) || "Could not upload the voice message.");
+    const result = await response.json();
+    if (typeof result.src !== "string" || !/^\/memory-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(result.src)) {
+      throw new Error("The server returned an invalid voice-message file.");
+    }
+    voiceMessageSrc = result.src;
+    setMemoryAudioPreview(voiceMessageSrc);
+    setMemoryAudioStatus("Voice message added. Save changes to publish it.");
+    renderPreview();
+    refreshDirty();
+  } finally {
+    memoryAudioInput.disabled = false;
+    recordMemoryButton.disabled = false;
+  }
+}
+
+function stopMemoryRecording() {
+  if (memoryRecordingTimeout) window.clearTimeout(memoryRecordingTimeout);
+  memoryRecordingTimeout = 0;
+  if (memoryRecorder && memoryRecorder.state !== "inactive") memoryRecorder.stop();
+}
+
+async function startMemoryRecording() {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    setMemoryAudioStatus("Recording is not available in this browser. Upload an audio file instead.", true);
+    return;
+  }
+  try {
+    memoryRecordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"]
+      .find(type => MediaRecorder.isTypeSupported?.(type));
+    memoryRecorder = mimeType
+      ? new MediaRecorder(memoryRecordingStream, { mimeType })
+      : new MediaRecorder(memoryRecordingStream);
+    memoryAudioChunks = [];
+    memoryRecorder.addEventListener("dataavailable", event => {
+      if (event.data.size) memoryAudioChunks.push(event.data);
+    });
+    memoryRecorder.addEventListener("error", () => {
+      if (memoryRecordingTimeout) window.clearTimeout(memoryRecordingTimeout);
+      memoryRecordingTimeout = 0;
+      memoryRecordingStream?.getTracks().forEach(track => track.stop());
+      memoryRecordingStream = null;
+      memoryAudioInput.disabled = false;
+      recordMemoryButton.hidden = false;
+      stopMemoryRecordingButton.hidden = true;
+      setMemoryAudioStatus("The recording stopped unexpectedly. Try again or upload an audio file.", true);
+    }, { once: true });
+    memoryRecorder.addEventListener("stop", async () => {
+      memoryRecordingStream?.getTracks().forEach(track => track.stop());
+      memoryRecordingStream = null;
+      memoryAudioInput.disabled = false;
+      recordMemoryButton.hidden = false;
+      stopMemoryRecordingButton.hidden = true;
+      const recording = new Blob(memoryAudioChunks, { type: memoryRecorder.mimeType });
+      memoryAudioChunks = [];
+      if (!recording.size) {
+        memoryAudioInput.disabled = false;
+        setMemoryAudioStatus("No audio was recorded. Try again.", true);
+        return;
+      }
+      try {
+        await uploadMemoryAudio(recording);
+      } catch (error) {
+        setMemoryAudioStatus(error.message || "Could not upload the voice message.", true);
+      }
+    }, { once: true });
+    memoryRecorder.start(250);
+    recordMemoryButton.hidden = true;
+    stopMemoryRecordingButton.hidden = false;
+    memoryAudioInput.disabled = true;
+    setMemoryAudioStatus("Recording. Stop when you’re finished; recordings stop after 30 seconds.");
+    memoryRecordingTimeout = window.setTimeout(stopMemoryRecording, 30000);
+  } catch (error) {
+    memoryRecordingStream?.getTracks().forEach(track => track.stop());
+    memoryRecordingStream = null;
+    setMemoryAudioStatus(error.name === "NotAllowedError"
+      ? "Microphone permission was denied. Allow it or upload an audio file."
+      : "Could not start recording. Try again or upload an audio file.", true);
   }
 }
 
@@ -699,6 +840,12 @@ fetch("/api/settings", { cache: "no-store" })
   })
   .then(settings => {
     photos = Array.isArray(settings.photos) ? settings.photos : [];
+    renderMemoryPhotoChoices();
+    voiceMessageSrc = typeof settings.voiceMessageSrc === "string" &&
+      /^\/memory-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(settings.voiceMessageSrc)
+      ? settings.voiceMessageSrc
+      : "";
+    setMemoryAudioPreview(voiceMessageSrc);
     letterVideos = Array.isArray(settings.letterVideos)
       ? settings.letterVideos.filter(video => video && (
         (video.type === "tiktok" && typeof video.id === "string" && /^\d{15,25}$/.test(video.id)) ||
@@ -736,6 +883,27 @@ resetButton.addEventListener("click", async () => {
   }
 });
 
+memoryAudioInput.addEventListener("change", async () => {
+  const file = memoryAudioInput.files[0];
+  memoryAudioInput.value = "";
+  if (!file) return;
+  try {
+    await uploadMemoryAudio(file);
+  } catch (error) {
+    setMemoryAudioStatus(error.message || "Could not upload the voice message.", true);
+  }
+});
+
+recordMemoryButton.addEventListener("click", startMemoryRecording);
+stopMemoryRecordingButton.addEventListener("click", stopMemoryRecording);
+removeMemoryAudioButton.addEventListener("click", () => {
+  voiceMessageSrc = "";
+  setMemoryAudioPreview("");
+  setMemoryAudioStatus("Voice message removed. Save changes to publish it.");
+  renderPreview();
+  refreshDirty();
+});
+
 /* ---------- save ---------- */
 
 async function save() {
@@ -747,7 +915,7 @@ async function save() {
     const response = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...currentValues(), photos, letterVideos, letterExtraSpace })
+      body: JSON.stringify({ ...currentValues(), photos, letterVideos, letterExtraSpace, voiceMessageSrc })
     });
     if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
     if (!response.ok) throw new Error((await response.text()) || `Save failed (${response.status}).`);
@@ -755,6 +923,8 @@ async function save() {
     photos = saved.photos || [];
     letterVideos = saved.letterVideos || [];
     letterExtraSpace = saved.letterExtraSpace || 0;
+    voiceMessageSrc = saved.voiceMessageSrc || "";
+    setMemoryAudioPreview(voiceMessageSrc);
     setFormValues(saved);
     renderPhotoList();
     renderVideoList();

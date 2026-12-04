@@ -83,7 +83,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="countdown"[^>]*hidden/);
   assert.match(indexHtml, /id="countdown-footnote"[^>]*hidden/);
   assert.match(indexHtml, /id="gift-card-container"/);
+  assert.match(indexHtml, /id="memory-ornament-container"/);
   assert.match(indexHtml, /src="\/gift-card\.js"/);
+  assert.match(indexHtml, /src="\/memory-ornament\.js"/);
   assert.doesNotMatch(indexHtml, /id="share-button"/);
   assert.doesNotMatch(indexHtml, /id="music-player"|id="music-reopen"/);
 
@@ -106,6 +108,11 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(giftCardScriptResponse.headers.get("content-type"), /javascript/);
   assert.match(await giftCardScriptResponse.text(), /RUB TO REVEAL/);
 
+  const memoryOrnamentScriptResponse = await fetch(`${baseUrl}/memory-ornament.js`);
+  assert.equal(memoryOrnamentScriptResponse.status, 200);
+  assert.match(memoryOrnamentScriptResponse.headers.get("content-type"), /javascript/);
+  assert.match(await memoryOrnamentScriptResponse.text(), /createMemoryOrnament/);
+
   const giftCardImageResponse = await fetch(`${baseUrl}/media/starbucks-gift-card.webp`, { method: "HEAD" });
   assert.equal(giftCardImageResponse.status, 200);
   assert.match(giftCardImageResponse.headers.get("content-type"), /image\/webp/);
@@ -118,6 +125,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(initialResponse.status, 200);
   const initialSettings = await initialResponse.json();
   assert.equal(initialSettings.giftCardCode, "");
+  assert.equal(initialSettings.memoryNote, "A little memory is waiting inside.");
+  assert.equal(initialSettings.memoryPhotoSrc, "");
+  assert.equal(initialSettings.voiceMessageSrc, "");
   assert.deepEqual(initialSettings.letterVideos, [{ type: "tiktok", id: legacyTikTokId }]);
   assert.equal(initialSettings.tiktoks, undefined);
 
@@ -155,9 +165,39 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   });
   assert.equal(invalidUpload.status, 400);
 
+  const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(24, 1)]);
+  const unauthorizedAudioUpload = await fetch(`${baseUrl}/api/memory-audio`, {
+    method: "POST",
+    body: webm
+  });
+  assert.equal(unauthorizedAudioUpload.status, 401);
+
+  const audioUploadResponse = await fetch(`${baseUrl}/api/memory-audio`, {
+    method: "POST",
+    headers: { Authorization: authorization },
+    body: webm
+  });
+  assert.equal(audioUploadResponse.status, 200);
+  const uploadedAudio = await audioUploadResponse.json();
+  assert.match(uploadedAudio.src, /^\/memory-audio\/[a-f0-9]{16}\.webm$/);
+
+  const audioResponse = await fetch(`${baseUrl}${uploadedAudio.src}`);
+  assert.equal(audioResponse.status, 200);
+  assert.match(audioResponse.headers.get("content-type"), /audio\/webm/);
+  assert.deepEqual(Buffer.from(await audioResponse.arrayBuffer()), webm);
+
+  const invalidAudioUpload = await fetch(`${baseUrl}/api/memory-audio`, {
+    method: "POST",
+    headers: { Authorization: authorization },
+    body: Buffer.from("not audio")
+  });
+  assert.equal(invalidAudioUpload.status, 400);
+
   const settingsToSave = {
     ...initialSettings,
     giftCardCode: "TEST-GIFT-CODE-123",
+    memoryNote: "A favorite Christmas morning.",
+    voiceMessageSrc: uploadedAudio.src,
     letterVideos: [
       ...initialSettings.letterVideos,
       { type: "upload", src: uploaded.src, name: "holiday.mp4" }
@@ -176,6 +216,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const savedSettingsResponse = await fetch(`${baseUrl}/api/settings`);
   const savedSettings = await savedSettingsResponse.json();
   assert.equal(savedSettings.giftCardCode, "TEST-GIFT-CODE-123");
+  assert.equal(savedSettings.memoryNote, "A favorite Christmas morning.");
+  assert.equal(savedSettings.voiceMessageSrc, uploadedAudio.src);
   assert.deepEqual(savedSettings.letterVideos, settingsToSave.letterVideos);
 });
 
@@ -183,21 +225,26 @@ test("static export includes referenced uploaded MP4s", () => {
   const exportDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "xmas-static-export-"));
   const dataDirectory = path.join(exportDirectory, "data");
   const videoName = "0123456789abcdef.mp4";
+  const audioName = "fedcba9876543210.webm";
   const videoBytes = Buffer.from("test video bytes");
+  const audioBytes = Buffer.from("test voice message bytes");
 
   try {
     fs.mkdirSync(path.join(dataDirectory, "videos"), { recursive: true });
+    fs.mkdirSync(path.join(dataDirectory, "memory-audio"), { recursive: true });
     const musicDirectory = path.join(exportDirectory, "media", "music");
     fs.mkdirSync(musicDirectory, { recursive: true });
     fs.writeFileSync(path.join(dataDirectory, "site-settings.json"), JSON.stringify({
-      letterVideos: [{ type: "upload", src: `/videos/${videoName}`, name: "holiday.mp4" }]
+      letterVideos: [{ type: "upload", src: `/videos/${videoName}`, name: "holiday.mp4" }],
+      voiceMessageSrc: `/memory-audio/${audioName}`
     }));
     fs.writeFileSync(path.join(dataDirectory, "videos", videoName), videoBytes);
+    fs.writeFileSync(path.join(dataDirectory, "memory-audio", audioName), audioBytes);
 
     for (const file of ["server.js", "export.js"]) {
       fs.copyFileSync(path.join(__dirname, "..", file), path.join(exportDirectory, file));
     }
-    for (const file of ["index.html", "styles.css", "home.css", "gift-card.js", "letter-video-player.js", "app.js"]) {
+    for (const file of ["index.html", "styles.css", "home.css", "gift-card.js", "memory-ornament.js", "letter-video-player.js", "app.js"]) {
       fs.writeFileSync(path.join(exportDirectory, file), "");
     }
     for (const file of ["bg.mp4", "poster.jpg", "starbucks-gift-card.webp"]) {
@@ -219,7 +266,12 @@ test("static export includes referenced uploaded MP4s", () => {
       fs.readFileSync(path.join(exportDirectory, "dist", "videos", videoName)),
       videoBytes
     );
+    assert.deepEqual(
+      fs.readFileSync(path.join(exportDirectory, "dist", "memory-audio", audioName)),
+      audioBytes
+    );
     assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "gift-card.js")), true);
+    assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "memory-ornament.js")), true);
     assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "media", "starbucks-gift-card.webp")), true);
     assert.equal(
       fs.readFileSync(path.join(exportDirectory, "dist", "media", "music", "Jingle Bells_spotdown.org.mp3"), "utf8"),
