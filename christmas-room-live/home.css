@@ -271,17 +271,6 @@ body.has-video .landscape, body.has-video .aurora, body.has-video .moon { opacit
 .home .countdown > .unit:nth-of-type(2) { animation-delay: .24s; }
 .home .countdown > .unit:nth-of-type(3) { animation-delay: .32s; }
 .home .countdown > .unit:nth-of-type(4) { animation-delay: .4s; }
-.holiday-mission { display: grid; justify-items: center; gap: 12px; margin-top: clamp(20px, 3vh, 30px); }
-.holiday-mission-prompt { margin: 0; color: #cfdfe0; font-size: 13px; }
-.holiday-mission-result { max-width: 42ch; margin: 0; color: #fffaf0; font-family: var(--display); font-size: 19px; line-height: 1.4; }
-.holiday-mission-button {
-  min-height: 42px; padding: 0 18px; border: 1px solid rgba(239, 201, 121, .5); border-radius: 999px;
-  background: rgba(12, 28, 42, .48); color: #f0d99b; cursor: pointer; font: inherit; font-size: 13px;
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  transition: border-color .2s ease, background-color .2s ease, color .2s ease, transform .2s ease;
-}
-.holiday-mission-button:hover { border-color: rgba(255, 239, 199, .85); background: rgba(239, 201, 121, .14); color: #fffaf0; transform: translateY(-1px); }
-.holiday-mission-button:focus-visible { outline: 3px solid #fff3cc; outline-offset: 4px; }
 @keyframes frost-arrive {
   from { opacity: 0; transform: translateY(14px) scale(.975); filter: blur(4px); }
   to { opacity: 1; transform: none; filter: blur(0); }
@@ -291,10 +280,6 @@ body.has-video .landscape, body.has-video .aurora, body.has-video .moon { opacit
 @media (hover: hover) {
   .home .unit:hover { transform: translateY(-3px); border-color: rgba(239, 201, 121, .5); box-shadow: 0 1px 0 rgba(255, 255, 255, .2) inset, 0 20px 42px rgba(0, 0, 0, .25); }
   .home .envelope:not(:disabled):hover .seal { transform: translate(-50%, -50%) rotate(-7deg) scale(1.12); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .holiday-mission-button { transition: none; }
-  .holiday-mission-button:hover { transform: none; }
 }
 .letter-scene { padding-top: 12px; }
 .countdown-footnote, .stage .hero-note { text-shadow: 0 2px 16px rgba(6, 15, 26, .8); }
