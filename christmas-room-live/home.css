@@ -53,6 +53,17 @@ body.home {
   text-shadow: 0 4px 40px rgba(6, 15, 26, .6);
 }
 .stage .hero-note { max-width: 44ch; margin: 20px auto 34px; color: #cfdfe0; font-size: 17px; line-height: 1.65; }
+.delivery-tracker { width: min(360px, 90vw); margin: -12px auto 22px; color: #cfdfe0; }
+.delivery-map { display: block; width: 100%; height: auto; overflow: visible; }
+.delivery-route { fill: none; stroke: rgba(207, 223, 224, .42); stroke-width: 2; stroke-dasharray: 3 7; stroke-linecap: round; }
+.delivery-progress { fill: none; stroke: #f0d99b; stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray .6s cubic-bezier(.2, .8, .2, 1); }
+.delivery-home { fill: none; stroke: #f3d996; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.delivery-home-window { fill: #f3d996; stroke: none; }
+.delivery-sleigh { transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.delivery-sleigh-body { fill: #b8423f; stroke: #f3d996; stroke-width: 1.5; stroke-linejoin: round; }
+.delivery-sleigh-runner { fill: none; stroke: #f3d996; stroke-width: 2; stroke-linecap: round; }
+.delivery-sleigh-star { fill: #f3d996; }
+.delivery-labels { display: flex; justify-content: space-between; margin-top: -3px; color: #b8cbd0; font-size: 10px; }
 
 .eve-teaser {
   display: flex;
@@ -421,6 +432,7 @@ body.home.is-final-countdown .page-shell { visibility: hidden; }
 .gift-present-preview .gift-card-teaser { cursor: default; }
 .gift-present-preview .gift-card-teaser:hover .gift-card-teaser-image { transform: none; }
 @media (prefers-reduced-motion: reduce) {
+  .delivery-sleigh, .delivery-progress { transition: none; }
   .gift-card-flipper { transition: none; }
   .gift-card-teaser-image { transition: none; }
   .gift-card-teaser:hover .gift-card-teaser-image { transform: none; }

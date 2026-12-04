@@ -82,6 +82,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="christmas-song"[^>]*loop/);
   assert.match(indexHtml, /id="countdown"[^>]*hidden/);
   assert.match(indexHtml, /id="countdown-footnote"[^>]*hidden/);
+  assert.match(indexHtml, /id="delivery-tracker"/);
+  assert.match(indexHtml, /id="delivery-route"/);
+  assert.match(indexHtml, /id="delivery-sleigh"/);
   assert.match(indexHtml, /id="gift-card-container"/);
   assert.match(indexHtml, /id="memory-ornament-container"/);
   assert.match(indexHtml, /src="\/gift-card\.js"/);

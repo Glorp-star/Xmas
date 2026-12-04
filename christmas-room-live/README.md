@@ -34,6 +34,8 @@ playback. Reorder videos in the letter, and use the letter preview's **Resize le
 to add space. Drag the bottom handle or use its arrow keys, confirm the size, then save to publish.
 Photos can be placed on the countdown page or letter (with size and tilt controls). A live
 preview updates as you type, and `Ctrl/Cmd+S` saves.
+During the final seven days, Santa’s sleigh travels from the North Pole to your home. When it
+arrives, the envelope lands and opens to reveal the letter.
 Add an optional Starbucks card number and PIN in /dev to show a scratch-to-reveal card below
 the letter videos. Each value has its own scratch area. The reveal is a fun interaction, not
 security: anyone with the public letter can get both values.

@@ -519,7 +519,7 @@ function fillLetter(settings) {
   }
 }
 
-function showAfterMessage(settings) {
+function showAfterMessage(settings, autoOpen = false) {
   $("#stage").hidden = true;
   document.body.classList.remove("is-final-countdown");
   els.finalCount.hidden = true;
@@ -583,6 +583,12 @@ function showAfterMessage(settings) {
       sky.burst();
     }, 2900);
   }, { once: true });
+
+  if (autoOpen) {
+    window.setTimeout(() => {
+      if (!envelope.disabled && !scene.hidden) envelope.click();
+    }, 1700);
+  }
 }
 
 function startCountdown(settings) {
@@ -593,18 +599,48 @@ function startCountdown(settings) {
   const target = new Date(`${settings.targetDate}T${time}:00`);
   if (Number.isNaN(target.getTime())) throw new Error("The saved countdown date is not valid.");
 
+  const deliveryTracker = $("#delivery-tracker");
+  const deliveryRoute = $("#delivery-route");
+  const deliveryProgress = $("#delivery-progress");
+  const deliverySleigh = $("#delivery-sleigh");
+  const deliveryDuration = 7 * 24 * 60 * 60 * 1000;
+  const deliveryDistance = deliveryRoute.getTotalLength();
   const targetLabel = describeTarget(target);
   let lastAnnounced = "";
   let finalCountdownStarted = false;
+  let lastDeliveryProgress = -1;
   let timer = 0;
+
+  function updateDeliveryTracker(remaining) {
+    const rawProgress = Math.min(1, Math.max(0, 1 - remaining / deliveryDuration));
+    const progress = remaining <= 0 ? 1 : Math.floor(rawProgress * 100) / 100;
+    if (progress === lastDeliveryProgress) return;
+    lastDeliveryProgress = progress;
+
+    const distance = deliveryDistance * progress;
+    deliveryProgress.setAttribute("stroke-dasharray", `${distance} ${deliveryDistance}`);
+    const point = deliveryRoute.getPointAtLength(distance);
+    const before = deliveryRoute.getPointAtLength(Math.max(0, distance - 1));
+    const after = deliveryRoute.getPointAtLength(Math.min(deliveryDistance, distance + 1));
+    const angle = Math.atan2(after.y - before.y, after.x - before.x) * 180 / Math.PI;
+    deliverySleigh.setAttribute("transform", `translate(${point.x} ${point.y}) rotate(${angle})`);
+
+    const position = progress === 0
+      ? "waiting at the North Pole"
+      : progress === 1
+        ? "arriving at your home"
+        : "traveling from the North Pole to your home";
+    deliveryTracker.setAttribute("aria-label", `Santa’s sleigh is ${position}.`);
+  }
 
   function update() {
     const now = new Date();
     const remaining = target.getTime() - now.getTime();
+    updateDeliveryTracker(remaining);
     if (remaining <= 0) {
       window.clearInterval(timer);
       playChristmasSong();
-      showAfterMessage(settings);
+      showAfterMessage(settings, true);
       return;
     }
 

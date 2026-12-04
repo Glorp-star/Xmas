@@ -29,6 +29,23 @@
       <section class="stage" id="stage" aria-labelledby="page-title">
         <h1 id="page-title">The night is getting brighter.</h1>
         <p class="hero-note" id="countdown-note">A little holiday magic is on its way.</p>
+        <figure class="delivery-tracker" id="delivery-tracker" role="img" aria-label="Santa’s sleigh is waiting at the North Pole.">
+          <svg class="delivery-map" viewBox="0 0 360 76" aria-hidden="true" focusable="false">
+            <path id="delivery-route" class="delivery-route" d="M28 48 C106 8 254 8 332 48"/>
+            <path id="delivery-progress" class="delivery-progress" d="M28 48 C106 8 254 8 332 48" stroke-dasharray="0 500"/>
+            <g class="delivery-home" transform="translate(332 48)">
+              <path d="M-18 -2 0 -18 18 -2v18h-36z"/>
+              <path d="M-5 16V4h10v12"/>
+              <path class="delivery-home-window" d="M-12 3h5v5h-5zM7 3h5v5H7z"/>
+            </g>
+            <g class="delivery-sleigh" id="delivery-sleigh" transform="translate(28 48)">
+              <path class="delivery-sleigh-body" d="M-19 -7h24l8 10h-30z"/>
+              <path class="delivery-sleigh-runner" d="M-22 4c7 7 23 7 34 0M-14 3l-5 6"/>
+              <path class="delivery-sleigh-star" d="m-12-10 1.5 3.2 3.5.4-2.6 2.3.8 3.4-3.2-1.8-3.1 1.8.7-3.4-2.6-2.3 3.5-.4z"/>
+            </g>
+          </svg>
+          <figcaption class="delivery-labels"><span>North Pole</span><span>Your home</span></figcaption>
+        </figure>
         <aside class="eve-teaser" id="eve-teaser" hidden aria-label="Christmas Eve">
           <span class="eve-teaser-star" aria-hidden="true">✦</span>
           <span><strong>Christmas Eve</strong><br>Santa’s on his way. Your letter opens when the countdown ends.</span>
