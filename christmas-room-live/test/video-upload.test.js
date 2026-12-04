@@ -1,0 +1,183 @@
+const assert = require("node:assert/strict");
+const { spawn, spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const net = require("node:net");
+const os = require("node:os");
+const path = require("node:path");
+const { after, before, test } = require("node:test");
+
+const legacyTikTokId = "7420000000000000000";
+const password = "video-upload-test-password";
+const authorization = `Basic ${Buffer.from(`admin:${password}`).toString("base64")}`;
+
+let serverProcess;
+let temporaryDirectory;
+let baseUrl;
+
+async function findAvailablePort() {
+  const listener = net.createServer();
+  await new Promise((resolve, reject) => {
+    listener.once("error", reject);
+    listener.listen(0, "127.0.0.1", resolve);
+  });
+  const { port } = listener.address();
+  await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+
+async function waitForServer() {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (serverProcess.exitCode !== null || serverProcess.signalCode !== null) {
+      throw new Error(`Test server exited with code ${serverProcess.exitCode}`);
+    }
+    try {
+      const response = await fetch(`${baseUrl}/healthz`);
+      if (response.ok) return;
+    } catch (error) {
+      if (error.cause?.code !== "ECONNREFUSED") throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error("Test server did not start");
+}
+
+before(async () => {
+  temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "xmas-video-upload-"));
+  const dataDirectory = path.join(temporaryDirectory, "data");
+  fs.mkdirSync(dataDirectory);
+  fs.writeFileSync(
+    path.join(dataDirectory, "site-settings.json"),
+    JSON.stringify({ tiktoks: [legacyTikTokId] })
+  );
+
+  const port = await findAvailablePort();
+  baseUrl = `http://127.0.0.1:${port}`;
+  serverProcess = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
+    env: {
+      ...process.env,
+      DATA_DIR: dataDirectory,
+      DEV_PASSWORD: password,
+      MONGODB_URI: "",
+      PORT: String(port)
+    },
+    stdio: "ignore"
+  });
+  await waitForServer();
+});
+
+after(async () => {
+  if (serverProcess && serverProcess.exitCode === null) {
+    serverProcess.kill();
+    await new Promise(resolve => serverProcess.once("exit", resolve));
+  }
+  if (temporaryDirectory) fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async () => {
+  const initialResponse = await fetch(`${baseUrl}/api/settings`);
+  assert.equal(initialResponse.status, 200);
+  const initialSettings = await initialResponse.json();
+  assert.deepEqual(initialSettings.letterVideos, [{ type: "tiktok", id: legacyTikTokId }]);
+  assert.equal(initialSettings.tiktoks, undefined);
+
+  const mp4 = Buffer.alloc(32);
+  mp4.writeUInt32BE(24, 0);
+  mp4.write("ftyp", 4);
+  mp4.write("isom", 8);
+
+  const unauthorizedUpload = await fetch(`${baseUrl}/api/videos`, {
+    method: "POST",
+    body: mp4
+  });
+  assert.equal(unauthorizedUpload.status, 401);
+
+  const uploadResponse = await fetch(`${baseUrl}/api/videos`, {
+    method: "POST",
+    headers: { Authorization: authorization },
+    body: mp4
+  });
+  assert.equal(uploadResponse.status, 200);
+  const uploaded = await uploadResponse.json();
+  assert.match(uploaded.src, /^\/videos\/[a-f0-9-]+\.mp4$/);
+
+  const rangeResponse = await fetch(`${baseUrl}${uploaded.src}`, {
+    headers: { Range: "bytes=0-7" }
+  });
+  assert.equal(rangeResponse.status, 206);
+  assert.equal(rangeResponse.headers.get("content-range"), `bytes 0-7/${mp4.length}`);
+  assert.deepEqual(Buffer.from(await rangeResponse.arrayBuffer()), mp4.subarray(0, 8));
+
+  const invalidUpload = await fetch(`${baseUrl}/api/videos`, {
+    method: "POST",
+    headers: { Authorization: authorization },
+    body: Buffer.from("not an MP4")
+  });
+  assert.equal(invalidUpload.status, 400);
+
+  const settingsToSave = {
+    ...initialSettings,
+    letterVideos: [
+      ...initialSettings.letterVideos,
+      { type: "upload", src: uploaded.src, name: "holiday.mp4" }
+    ]
+  };
+  const saveResponse = await fetch(`${baseUrl}/api/settings`, {
+    method: "POST",
+    headers: {
+      Authorization: authorization,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(settingsToSave)
+  });
+  assert.equal(saveResponse.status, 200);
+
+  const savedSettingsResponse = await fetch(`${baseUrl}/api/settings`);
+  const savedSettings = await savedSettingsResponse.json();
+  assert.deepEqual(savedSettings.letterVideos, settingsToSave.letterVideos);
+});
+
+test("static export includes referenced uploaded MP4s", () => {
+  const exportDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "xmas-static-export-"));
+  const dataDirectory = path.join(exportDirectory, "data");
+  const videoName = "0123456789abcdef.mp4";
+  const videoBytes = Buffer.from("test video bytes");
+
+  try {
+    fs.mkdirSync(path.join(dataDirectory, "videos"), { recursive: true });
+    fs.mkdirSync(path.join(exportDirectory, "media", "music"), { recursive: true });
+    fs.writeFileSync(path.join(dataDirectory, "site-settings.json"), JSON.stringify({
+      letterVideos: [{ type: "upload", src: `/videos/${videoName}`, name: "holiday.mp4" }]
+    }));
+    fs.writeFileSync(path.join(dataDirectory, "videos", videoName), videoBytes);
+
+    for (const file of ["server.js", "export.js"]) {
+      fs.copyFileSync(path.join(__dirname, "..", file), path.join(exportDirectory, file));
+    }
+    for (const file of ["index.html", "styles.css", "home.css", "app.js"]) {
+      fs.writeFileSync(path.join(exportDirectory, file), "");
+    }
+    for (const file of ["bg.mp4", "poster.jpg", "music.mp3"]) {
+      fs.writeFileSync(path.join(exportDirectory, "media", file), "");
+    }
+    fs.writeFileSync(path.join(exportDirectory, "music.json"), "[]");
+    fs.writeFileSync(path.join(exportDirectory, "media", "music", "track.mp3"), "");
+
+    const result = spawnSync(process.execPath, [path.join(exportDirectory, "export.js")], {
+      cwd: exportDirectory,
+      encoding: "utf8",
+      env: { ...process.env, DATA_DIR: dataDirectory, MONGODB_URI: "" }
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(
+      fs.readdirSync(path.join(exportDirectory, "dist", "videos")),
+      [videoName]
+    );
+    assert.deepEqual(
+      fs.readFileSync(path.join(exportDirectory, "dist", "videos", videoName)),
+      videoBytes
+    );
+  } finally {
+    fs.rmSync(exportDirectory, { recursive: true, force: true });
+  }
+});

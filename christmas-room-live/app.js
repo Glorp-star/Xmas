@@ -319,20 +319,32 @@ function fillLetter(settings) {
 
   const embeds = $("#letter-tiktoks");
   embeds.replaceChildren();
-  for (const [index, id] of (Array.isArray(settings.tiktoks) ? settings.tiktoks : []).entries()) {
-    if (typeof id !== "string" || !/^\d{15,25}$/.test(id)) {
-      console.error("Skipping an invalid TikTok video ID in the saved settings.");
-      continue;
-    }
-    const frame = document.createElement("iframe");
-    frame.src = `https://www.tiktok.com/player/v1/${id}?controls=1`;
-    frame.title = `TikTok video ${index + 1}`;
-    frame.loading = "lazy";
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    frame.allow = "encrypted-media; fullscreen; picture-in-picture";
+  const videos = Array.isArray(settings.letterVideos)
+    ? settings.letterVideos
+    : (Array.isArray(settings.tiktoks) ? settings.tiktoks.map(id => ({ type: "tiktok", id })) : []);
+  for (const [index, video] of videos.entries()) {
     const wrapper = document.createElement("div");
     wrapper.className = "letter-tiktok";
-    wrapper.append(frame);
+    if (video?.type === "tiktok" && typeof video.id === "string" && /^\d{15,25}$/.test(video.id)) {
+      const frame = document.createElement("iframe");
+      frame.src = `https://www.tiktok.com/player/v1/${video.id}?controls=1`;
+      frame.title = `TikTok video ${index + 1}`;
+      frame.loading = "lazy";
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.allow = "encrypted-media; fullscreen; picture-in-picture";
+      wrapper.append(frame);
+    } else if (video?.type === "upload" && typeof video.src === "string" && /^\/videos\/[a-f0-9]{16}\.mp4$/.test(video.src)) {
+      const player = document.createElement("video");
+      player.src = video.src;
+      player.controls = true;
+      player.playsInline = true;
+      player.preload = "metadata";
+      player.setAttribute("aria-label", video.name || `Uploaded video ${index + 1}`);
+      wrapper.append(player);
+    } else {
+      console.error("Skipping an invalid video in the saved settings.");
+      continue;
+    }
     embeds.append(wrapper);
   }
 

@@ -92,15 +92,17 @@
           </fieldset>
 
           <fieldset class="settings-group">
-            <legend>TikTok videos in the letter</legend>
+            <legend>Videos in the letter</legend>
             <label class="field">
               <span class="field-head"><span>Public TikTok video link</span></span>
               <input id="tiktok-url" type="url" inputmode="url" placeholder="https://www.tiktok.com/@name/video/1234567890123456789">
-              <small>Paste a public video link in this format. Drag a video’s Move handle in the preview to reorder it, or use the Up and Down buttons.</small>
+              <small>TikTok embeds keep TikTok’s own buttons. Add up to 12 videos total; drag them in the preview or use the Up and Down buttons to reorder.</small>
             </label>
             <button class="ghost-button" id="add-tiktok" type="button">Add TikTok</button>
-            <p class="field-hint" id="tiktok-status" role="status" aria-live="polite"></p>
-            <div class="tiktok-list" id="tiktok-list"></div>
+            <label class="ghost-button upload-button">Add an MP4 video<input id="video-input" type="file" accept="video/mp4,.mp4" multiple></label>
+            <small class="field-hint">Uploaded MP4s play directly with standard video controls, without TikTok’s like and comment buttons. Maximum 25 MB per video.</small>
+            <p class="field-hint" id="video-status" role="status" aria-live="polite"></p>
+            <div class="tiktok-list" id="letter-video-list"></div>
           </fieldset>
 
           <fieldset class="settings-group">

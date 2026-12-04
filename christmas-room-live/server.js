@@ -9,6 +9,8 @@ const musicDirectory = path.join(publicDirectory, "media", "music");
 const dataDirectory = process.env.DATA_DIR || path.join(__dirname, "data");
 const mongoUri = process.env.MONGODB_URI || "";
 const settingsFile = path.join(dataDirectory, "site-settings.json");
+const photoDirectory = path.join(dataDirectory, "photos");
+const videoDirectory = path.join(dataDirectory, "videos");
 
 const TEXT_LIMITS = {
   countdownTitle: 160,
@@ -21,13 +23,14 @@ const TEXT_LIMITS = {
   backgroundVideo: 200
 };
 
-const photoDirectory = path.join(dataDirectory, "photos");
 const MAX_PHOTOS = 12;
-const MAX_TIKTOKS = 12;
+const MAX_VIDEOS = 12;
 const MAX_LETTER_EXTRA_SPACE = 4000;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
 const PHOTO_NAME = /^[a-f0-9]{16}\.(jpg|png|webp|gif)$/;
 const PHOTO_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+const VIDEO_NAME = /^[a-f0-9]{16}\.mp4$/;
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -76,7 +79,7 @@ function defaultSettings() {
     afterMessage: "I have been watching from the workshop, and I could not be prouder of the kindness you showed this year.\n\nThe elves tell me you were helpful, thoughtful and brave. Keep it up, and leave a cookie out for the reindeer.\n\nWishing you a day filled with warmth, wonder, and the people you love.",
     buttonLabel: "",
     buttonUrl: "",
-    tiktoks: [],
+    letterVideos: [],
     letterExtraSpace: 0,
     photos: []
   };
@@ -85,6 +88,7 @@ function defaultSettings() {
 /* ---------- storage: MongoDB when MONGODB_URI is set, otherwise files in ./data ---------- */
 
 let dbPromise = null;
+let videoBucketPromise = null;
 function getDb() {
   if (!dbPromise) {
     const { MongoClient } = require("mongodb");
@@ -99,13 +103,35 @@ function getDb() {
   return dbPromise;
 }
 
+function getVideoBucket() {
+  if (!videoBucketPromise) {
+    videoBucketPromise = getDb()
+      .then(db => {
+        const { GridFSBucket } = require("mongodb");
+        return new GridFSBucket(db, { bucketName: "videos" });
+      })
+      .catch(error => {
+        videoBucketPromise = null;
+        throw error;
+      });
+  }
+  return videoBucketPromise;
+}
+
 function fixSaved(saved) {
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
     throw new Error("Saved site settings must be a JSON object.");
   }
   // The old built-in YouTube default is replaced by the bundled cabin video.
   if (saved.backgroundVideo === "https://www.youtube.com/watch?v=kfW-5iTuDnc") saved.backgroundVideo = "";
-  return { ...defaultSettings(), ...saved };
+  const settings = { ...defaultSettings(), ...saved };
+  if (!Array.isArray(saved.letterVideos)) {
+    settings.letterVideos = Array.isArray(saved.tiktoks)
+      ? saved.tiktoks.filter(id => typeof id === "string" && /^\d{15,25}$/.test(id)).slice(0, MAX_VIDEOS).map(id => ({ type: "tiktok", id }))
+      : [];
+  }
+  delete settings.tiktoks;
+  return settings;
 }
 
 function readSettingsFile() {
@@ -161,6 +187,21 @@ async function loadPhoto(name) {
   } catch {
     return null;
   }
+}
+
+async function saveVideo(name, buffer) {
+  if (mongoUri) {
+    const bucket = await getVideoBucket();
+    await new Promise((resolve, reject) => {
+      const upload = bucket.openUploadStream(name, { metadata: { createdAt: new Date() } });
+      upload.once("error", reject);
+      upload.once("finish", resolve);
+      upload.end(buffer);
+    });
+    return;
+  }
+  fs.mkdirSync(videoDirectory, { recursive: true });
+  fs.writeFileSync(path.join(videoDirectory, name), buffer);
 }
 
 function send(response, status, body, contentType = "text/plain; charset=utf-8", extraHeaders = {}) {
@@ -287,7 +328,7 @@ function parseSettings(body) {
     throw new SettingsValidationError("The background video must be a YouTube link, or leave it empty.");
   }
 
-  settings.tiktoks = parseTikToks(input.tiktoks);
+  settings.letterVideos = parseLetterVideos(input.letterVideos, input.tiktoks);
 
   if (settings.buttonUrl) {
     let url;
@@ -310,21 +351,44 @@ function parseSettings(body) {
   return settings;
 }
 
-function parseTikToks(value) {
-  if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > MAX_TIKTOKS) {
-    throw new SettingsValidationError(`You can add up to ${MAX_TIKTOKS} TikTok videos.`);
+function parseLetterVideos(value, legacyTikToks) {
+  if (value === undefined) {
+    if (legacyTikToks === undefined) return [];
+    if (!Array.isArray(legacyTikToks)) throw new SettingsValidationError("The TikTok video list is invalid.");
+    value = legacyTikToks.map(id => ({ type: "tiktok", id }));
   }
-  const ids = value.map(id => {
-    if (typeof id !== "string" || !/^\d{15,25}$/.test(id)) {
-      throw new SettingsValidationError("One of the TikTok video IDs is not valid.");
+  if (!Array.isArray(value) || value.length > MAX_VIDEOS) {
+    throw new SettingsValidationError(`You can add up to ${MAX_VIDEOS} videos to the letter.`);
+  }
+
+  const seen = new Set();
+  return value.map(video => {
+    if (video?.type === "tiktok") {
+      if (typeof video.id !== "string" || !/^\d{15,25}$/.test(video.id)) {
+        throw new SettingsValidationError("One of the TikTok video IDs is not valid.");
+      }
+      const key = `tiktok:${video.id}`;
+      if (seen.has(key)) throw new SettingsValidationError("A TikTok video can only be added once.");
+      seen.add(key);
+      return { type: "tiktok", id: video.id };
     }
-    return id;
+
+    if (video?.type === "upload") {
+      const name = typeof video.src === "string" && video.src.startsWith("/videos/")
+        ? video.src.slice("/videos/".length)
+        : "";
+      if (!VIDEO_NAME.test(name)) throw new SettingsValidationError("One of the uploaded videos is not valid.");
+      const key = `upload:${name}`;
+      if (seen.has(key)) throw new SettingsValidationError("An uploaded video can only be added once.");
+      seen.add(key);
+      const displayName = typeof video.name === "string"
+        ? video.name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 100)
+        : "";
+      return { type: "upload", src: `/videos/${name}`, name: displayName || "Uploaded video" };
+    }
+
+    throw new SettingsValidationError("One of the letter videos is not valid.");
   });
-  if (new Set(ids).size !== ids.length) {
-    throw new SettingsValidationError("A TikTok video can only be added once.");
-  }
-  return ids;
 }
 
 function parsePhotos(value) {
@@ -384,20 +448,52 @@ async function removeUnusedPhotos(settings) {
   });
 }
 
-function readBinaryBody(request, limit) {
+async function removeUnusedVideos(settings) {
+  const used = new Set(settings.letterVideos.filter(video => video.type === "upload").map(video => video.src.slice("/videos/".length)));
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  if (mongoUri) {
+    const bucket = await getVideoBucket();
+    const cursor = bucket.find({ filename: { $nin: [...used] }, uploadDate: { $lt: new Date(cutoff) } });
+    for await (const file of cursor) await bucket.delete(file._id);
+    return;
+  }
+  fs.readdir(videoDirectory, (error, names) => {
+    if (error) return;
+    for (const name of names) {
+      const file = path.join(videoDirectory, name);
+      fs.stat(file, (statError, stat) => {
+        if (!statError && !used.has(name) && stat.mtimeMs < cutoff) fs.unlink(file, () => {});
+      });
+    }
+  });
+}
+
+function readBinaryBody(request, limit, tooLargeMessage) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    let tooLarge = false;
+    const contentLength = Number(request.headers["content-length"]);
+    if (Number.isFinite(contentLength) && contentLength > limit) {
+      request.once("end", () => reject(new SettingsValidationError(tooLargeMessage)));
+      request.once("error", reject);
+      request.resume();
+      return;
+    }
     request.on("data", chunk => {
+      if (tooLarge) return;
       size += chunk.length;
       if (size > limit) {
-        reject(new SettingsValidationError("That photo is too big (8 MB max)."));
-        request.destroy();
+        tooLarge = true;
+        chunks.length = 0;
         return;
       }
       chunks.push(chunk);
     });
-    request.on("end", () => resolve(Buffer.concat(chunks)));
+    request.on("end", () => {
+      if (tooLarge) reject(new SettingsValidationError(tooLargeMessage));
+      else resolve(Buffer.concat(chunks));
+    });
     request.on("error", reject);
   });
 }
@@ -409,6 +505,10 @@ function sniffImage(buffer) {
   if (buffer.subarray(0, 4).toString("latin1") === "GIF8") return "gif";
   if (buffer.subarray(0, 4).toString("latin1") === "RIFF" && buffer.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
   return null;
+}
+
+function sniffVideo(buffer) {
+  return buffer.length >= 12 && buffer.subarray(4, 8).toString("ascii") === "ftyp";
 }
 
 function readRequestBody(request) {
@@ -477,6 +577,85 @@ function serveMediaFile(request, response, file, contentType) {
     response.on("close", () => stream.destroy());
     stream.pipe(response);
   });
+}
+
+function parseVideoRange(value, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(value);
+  if (!match || (match[1] === "" && match[2] === "")) return null;
+  let start;
+  let end;
+  if (match[1] === "") {
+    const suffixLength = Number(match[2]);
+    if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) return null;
+    start = Math.max(size - suffixLength, 0);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
+  }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= size) return null;
+  return { start, end };
+}
+
+async function serveUploadedVideo(request, response, name) {
+  let size;
+  let openStream;
+  if (mongoUri) {
+    const bucket = await getVideoBucket();
+    const files = await bucket.find({ filename: name }).sort({ uploadDate: -1 }).limit(1).toArray();
+    if (!files.length) return send(response, 404, "Not found.");
+    const file = files[0];
+    size = file.length;
+    openStream = range => bucket.openDownloadStream(file._id, range ? { start: range.start, end: range.end + 1 } : {});
+  } else {
+    const file = path.join(videoDirectory, name);
+    let stat;
+    try {
+      stat = await fs.promises.stat(file);
+    } catch (error) {
+      if (error.code === "ENOENT") return send(response, 404, "Not found.");
+      throw error;
+    }
+    if (!stat.isFile()) return send(response, 404, "Not found.");
+    size = stat.size;
+    openStream = range => fs.createReadStream(file, range || {});
+  }
+
+  const requestedRange = request.headers.range;
+  const range = requestedRange ? parseVideoRange(requestedRange, size) : null;
+  if (requestedRange && !range) {
+    response.writeHead(416, {
+      ...SECURITY_HEADERS,
+      "Accept-Ranges": "bytes",
+      "Content-Range": `bytes */${size}`
+    });
+    response.end();
+    return;
+  }
+
+  const start = range ? range.start : 0;
+  const end = range ? range.end : size - 1;
+  const headers = {
+    ...SECURITY_HEADERS,
+    "Content-Type": "video/mp4",
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Content-Length": end - start + 1
+  };
+  if (range) headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  response.writeHead(range ? 206 : 200, headers);
+  if (request.method === "HEAD") {
+    response.end();
+    return;
+  }
+
+  const stream = openStream(range);
+  stream.on("error", error => {
+    console.error("Could not stream uploaded video:", error.message);
+    response.destroy();
+  });
+  response.on("close", () => stream.destroy());
+  stream.pipe(response);
 }
 
 /* ---------- static files ---------- */
@@ -552,6 +731,7 @@ const server = http.createServer(async (request, response) => {
       const settings = parseSettings(await readRequestBody(request));
       await writeSettings(settings);
       removeUnusedPhotos(settings).catch(error => console.error("Photo cleanup failed:", error.message));
+      removeUnusedVideos(settings).catch(error => console.error("Video cleanup failed:", error.message));
       sendJson(response, 200, settings);
     } catch (error) {
       const isClientError = error instanceof SyntaxError || error instanceof SettingsValidationError;
@@ -570,7 +750,7 @@ const server = http.createServer(async (request, response) => {
   if (pathname === "/api/photos" && request.method === "POST") {
     if (!protectAdmin(request, response)) return;
     try {
-      const buffer = await readBinaryBody(request, MAX_UPLOAD_BYTES);
+      const buffer = await readBinaryBody(request, MAX_UPLOAD_BYTES, "That photo is too big (8 MB max).");
       const type = sniffImage(buffer);
       if (!type) throw new SettingsValidationError("Please choose a JPG, PNG, WebP or GIF picture.");
       const name = `${crypto.randomBytes(8).toString("hex")}.${type}`;
@@ -580,6 +760,22 @@ const server = http.createServer(async (request, response) => {
       const isClientError = error instanceof SettingsValidationError;
       if (!isClientError) console.error("Could not save photo:", error);
       send(response, isClientError ? 400 : 500, isClientError ? error.message : "Could not save the photo.");
+    }
+    return;
+  }
+
+  if (pathname === "/api/videos" && request.method === "POST") {
+    if (!protectAdmin(request, response)) return;
+    try {
+      const buffer = await readBinaryBody(request, MAX_VIDEO_UPLOAD_BYTES, "That video is too big (25 MB max).");
+      if (!sniffVideo(buffer)) throw new SettingsValidationError("Please choose an MP4 video.");
+      const name = `${crypto.randomBytes(8).toString("hex")}.mp4`;
+      await saveVideo(name, buffer);
+      sendJson(response, 200, { src: `/videos/${name}` });
+    } catch (error) {
+      const isClientError = error instanceof SettingsValidationError;
+      if (!isClientError) console.error("Could not save video:", error);
+      send(response, isClientError ? 400 : 500, isClientError ? error.message : "Could not save the video.");
     }
     return;
   }
@@ -596,6 +792,19 @@ const server = http.createServer(async (request, response) => {
       console.error("Could not load photo:", error.message);
       send(response, 503, "Not available right now.");
     });
+    return;
+  }
+
+  if (pathname.startsWith("/videos/") && (request.method === "GET" || request.method === "HEAD")) {
+    const name = pathname.slice("/videos/".length);
+    if (!VIDEO_NAME.test(name)) return send(response, 404, "Not found.");
+    try {
+      await serveUploadedVideo(request, response, name);
+    } catch (error) {
+      console.error("Could not load uploaded video:", error.message);
+      if (!response.headersSent) send(response, 503, "The video is not available right now.");
+      else response.destroy();
+    }
     return;
   }
 

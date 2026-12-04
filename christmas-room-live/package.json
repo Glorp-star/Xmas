@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node server.js",
-    "export": "node export.js"
+    "export": "node export.js",
+    "test": "node --test"
   },
   "dependencies": {
     "mongodb": "^6.10.0"

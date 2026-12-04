@@ -9,9 +9,10 @@ const tabs = [...document.querySelectorAll(".preview-tab")];
 const photoList = document.querySelector("#photo-list");
 const photoInput = document.querySelector("#photo-input");
 const previewCard = document.querySelector("#preview-card");
-const tiktokList = document.querySelector("#tiktok-list");
+const videoList = document.querySelector("#letter-video-list");
+const videoInput = document.querySelector("#video-input");
 const tiktokUrl = document.querySelector("#tiktok-url");
-const tiktokStatus = document.querySelector("#tiktok-status");
+const videoStatus = document.querySelector("#video-status");
 const addTikTokButton = document.querySelector("#add-tiktok");
 const letterPreviewTools = document.querySelector("#letter-preview-tools");
 const resizeLetterButton = document.querySelector("#resize-letter");
@@ -23,7 +24,7 @@ const letterExtraRange = document.querySelector("#letter-extra-range");
 const letterExtraOutput = document.querySelector("#letter-extra-output");
 
 let photos = [];
-let tiktoks = [];
+let letterVideos = [];
 let letterExtraSpace = 0;
 let resizeDraft = null;
 let selectedPhoto = "";
@@ -63,7 +64,7 @@ function setFormValues(settings) {
   renderPreview();
 }
 
-const snapshot = () => JSON.stringify({ values: currentValues(), photos, tiktoks, letterExtraSpace });
+const snapshot = () => JSON.stringify({ values: currentValues(), photos, letterVideos, letterExtraSpace });
 
 function tikTokVideoId(value) {
   try {
@@ -149,22 +150,22 @@ function wireLetterResize(handle, paper, displayScale, frame, letter) {
   });
 }
 
-function wireTikTokReorder(handle, wrapper, id) {
+function wireVideoReorder(handle, wrapper, index) {
   handle.addEventListener("pointerdown", event => {
     event.preventDefault();
-    const from = tiktoks.indexOf(id);
-    if (from < 0) return;
+    const from = index;
+    if (from < 0 || from >= letterVideos.length) return;
     let destination = from;
     let dropTarget = null;
     const cards = [...content.querySelectorAll(".pv-tiktok")];
-    const otherCards = cards.filter(card => card !== wrapper);
     wrapper.classList.add("is-dragging");
     handle.setPointerCapture(event.pointerId);
 
     const move = moveEvent => {
       const hoveredCard = cards.find(card => {
         const rect = card.getBoundingClientRect();
-        return moveEvent.clientY >= rect.top && moveEvent.clientY <= rect.bottom;
+        return moveEvent.clientX >= rect.left && moveEvent.clientX <= rect.right &&
+          moveEvent.clientY >= rect.top && moveEvent.clientY <= rect.bottom;
       });
       if (hoveredCard && hoveredCard !== wrapper) {
         dropTarget = hoveredCard;
@@ -173,12 +174,20 @@ function wireTikTokReorder(handle, wrapper, id) {
         dropTarget = null;
         destination = from;
       } else {
-        dropTarget = otherCards.find(card => {
-          const rect = card.getBoundingClientRect();
-          return moveEvent.clientY < rect.top + rect.height / 2;
+        const orderedCards = [...cards].sort((first, second) => {
+          const firstRect = first.getBoundingClientRect();
+          const secondRect = second.getBoundingClientRect();
+          return Math.abs(firstRect.top - secondRect.top) > 1
+            ? firstRect.top - secondRect.top
+            : firstRect.left - secondRect.left;
         });
-        const targetIndex = dropTarget ? cards.indexOf(dropTarget) : cards.length;
-        destination = targetIndex - (from < targetIndex ? 1 : 0);
+        const beforeCard = orderedCards.find(card => {
+          const rect = card.getBoundingClientRect();
+          return moveEvent.clientY < rect.top + rect.height / 2 ||
+            (Math.abs(moveEvent.clientY - (rect.top + rect.height / 2)) <= 1 && moveEvent.clientX < rect.left + rect.width / 2);
+        });
+        const insertionIndex = beforeCard ? cards.indexOf(beforeCard) : cards.length;
+        destination = insertionIndex - (from < insertionIndex ? 1 : 0);
       }
       for (const card of cards) card.classList.remove("is-drop-target", "is-drop-end");
       if (dropTarget) dropTarget.classList.add("is-drop-target");
@@ -193,8 +202,8 @@ function wireTikTokReorder(handle, wrapper, id) {
       handle.removeEventListener("pointercancel", end);
       for (const card of cards) card.classList.remove("is-dragging", "is-drop-target", "is-drop-end");
       if (destination !== from) {
-        moveTikTok(from, destination);
-        tiktokStatus.textContent = "Video order changed. Save changes to publish.";
+        moveLetterVideo(from, destination);
+        videoStatus.textContent = "Video order changed. Save changes to publish.";
       }
     };
 
@@ -257,19 +266,32 @@ function renderPreview() {
     paper.append(body);
 
     const embeds = el("div", "", "letter-tiktoks");
-    for (const [index, id] of tiktoks.entries()) {
+    for (const [index, video] of letterVideos.entries()) {
       const wrapper = el("div", "", "letter-tiktok pv-tiktok");
       const move = el("button", "Move", "pv-tiktok-move");
       move.type = "button";
-      move.setAttribute("aria-label", `Drag TikTok video ${index + 1} to reorder`);
-      wireTikTokReorder(move, wrapper, id);
-      const frame = document.createElement("iframe");
-      frame.src = `https://www.tiktok.com/player/v1/${id}?controls=1`;
-      frame.title = `TikTok video ${index + 1}`;
-      frame.loading = "lazy";
-      frame.referrerPolicy = "strict-origin-when-cross-origin";
-      frame.allow = "encrypted-media; fullscreen; picture-in-picture";
-      wrapper.append(move, frame);
+      move.setAttribute("aria-label", `Drag video ${index + 1} to reorder`);
+      wireVideoReorder(move, wrapper, index);
+      if (video.type === "tiktok" && /^\d{15,25}$/.test(video.id)) {
+        const frame = document.createElement("iframe");
+        frame.src = `https://www.tiktok.com/player/v1/${video.id}?controls=1`;
+        frame.title = `TikTok video ${index + 1}`;
+        frame.loading = "lazy";
+        frame.referrerPolicy = "strict-origin-when-cross-origin";
+        frame.allow = "encrypted-media; fullscreen; picture-in-picture";
+        wrapper.append(move, frame);
+      } else if (video.type === "upload" && /^\/videos\/[a-f0-9]{16}\.mp4$/.test(video.src)) {
+        const player = document.createElement("video");
+        player.src = video.src;
+        player.controls = true;
+        player.playsInline = true;
+        player.preload = "metadata";
+        player.setAttribute("aria-label", video.name || `Uploaded video ${index + 1}`);
+        wrapper.append(move, player);
+      } else {
+        console.error("Skipping an invalid video in the letter preview.");
+        continue;
+      }
       embeds.append(wrapper);
     }
     paper.append(embeds);
@@ -458,44 +480,44 @@ function renderPhotoList() {
   }
 }
 
-function moveTikTok(from, to) {
-  if (from < 0 || from >= tiktoks.length || to < 0 || to >= tiktoks.length || from === to) return;
-  const [id] = tiktoks.splice(from, 1);
-  tiktoks.splice(to, 0, id);
-  renderTikTokList();
+function moveLetterVideo(from, to) {
+  if (from < 0 || from >= letterVideos.length || to < 0 || to >= letterVideos.length || from === to) return;
+  const [video] = letterVideos.splice(from, 1);
+  letterVideos.splice(to, 0, video);
+  renderVideoList();
   renderPreview();
   refreshDirty();
 }
 
-function renderTikTokList() {
-  tiktokList.replaceChildren();
-  tiktoks.forEach((id, index) => {
+function renderVideoList() {
+  videoList.replaceChildren();
+  letterVideos.forEach((video, index) => {
     const row = el("div", "", "tiktok-row");
     row.draggable = true;
     row.dataset.index = String(index);
-    const label = el("span", `TikTok video ${index + 1}`, "tiktok-row-label");
+    const label = el("span", video.type === "upload" ? video.name || "Uploaded video" : `TikTok video ${index + 1}`, "tiktok-row-label");
     label.title = "Drag to change the order in the letter";
 
     const moveUp = el("button", "Up", "ghost-button");
     moveUp.type = "button";
     moveUp.disabled = index === 0;
-    moveUp.setAttribute("aria-label", `Move TikTok video ${index + 1} up`);
-    moveUp.addEventListener("click", () => moveTikTok(index, index - 1));
+    moveUp.setAttribute("aria-label", `Move video ${index + 1} up`);
+    moveUp.addEventListener("click", () => moveLetterVideo(index, index - 1));
 
     const moveDown = el("button", "Down", "ghost-button");
     moveDown.type = "button";
-    moveDown.disabled = index === tiktoks.length - 1;
-    moveDown.setAttribute("aria-label", `Move TikTok video ${index + 1} down`);
-    moveDown.addEventListener("click", () => moveTikTok(index, index + 1));
+    moveDown.disabled = index === letterVideos.length - 1;
+    moveDown.setAttribute("aria-label", `Move video ${index + 1} down`);
+    moveDown.addEventListener("click", () => moveLetterVideo(index, index + 1));
 
     const remove = el("button", "Remove", "ghost-button");
     remove.type = "button";
     remove.addEventListener("click", () => {
-      tiktoks = tiktoks.filter((_, itemIndex) => itemIndex !== index);
-      renderTikTokList();
+      letterVideos = letterVideos.filter((_, itemIndex) => itemIndex !== index);
+      renderVideoList();
       renderPreview();
       refreshDirty();
-      tiktokStatus.textContent = "Video removed. Save changes to publish.";
+      videoStatus.textContent = "Video removed. Save changes to publish.";
     });
 
     row.addEventListener("dragstart", event => {
@@ -506,33 +528,64 @@ function renderTikTokList() {
     row.addEventListener("drop", event => {
       event.preventDefault();
       const from = Number(event.dataTransfer.getData("text/plain"));
-      if (Number.isInteger(from)) moveTikTok(from, index);
+      if (Number.isInteger(from)) moveLetterVideo(from, index);
     });
     row.append(label, moveUp, moveDown, remove);
-    tiktokList.append(row);
+    videoList.append(row);
   });
 }
 
 addTikTokButton.addEventListener("click", () => {
   const id = tikTokVideoId(tiktokUrl.value.trim());
   if (!id) {
-    tiktokStatus.textContent = "Use a public TikTok link like https://www.tiktok.com/@name/video/1234567890123456789.";
+    videoStatus.textContent = "Use a public TikTok link like https://www.tiktok.com/@name/video/1234567890123456789.";
     return;
   }
-  if (tiktoks.includes(id)) {
-    tiktokStatus.textContent = "That video is already in the letter.";
+  if (letterVideos.some(video => video.type === "tiktok" && video.id === id)) {
+    videoStatus.textContent = "That video is already in the letter.";
     return;
   }
-  if (tiktoks.length >= 12) {
-    tiktokStatus.textContent = "You can add up to 12 TikTok videos.";
+  if (letterVideos.length >= 12) {
+    videoStatus.textContent = "You can add up to 12 videos in the letter.";
     return;
   }
-  tiktoks.push(id);
+  letterVideos.push({ type: "tiktok", id });
   tiktokUrl.value = "";
-  tiktokStatus.textContent = "Video added. Save changes to publish it.";
-  renderTikTokList();
+  videoStatus.textContent = "Video added. Save changes to publish it.";
+  renderVideoList();
   setMode("letter");
   refreshDirty();
+});
+
+videoInput.addEventListener("change", async () => {
+  const chosen = [...videoInput.files];
+  videoInput.value = "";
+  for (const file of chosen) {
+    if (letterVideos.length >= 12) {
+      videoStatus.textContent = "You can add up to 12 videos in the letter.";
+      break;
+    }
+    if (!file.name.toLowerCase().endsWith(".mp4") || file.size > 25 * 1024 * 1024) {
+      videoStatus.textContent = file.size > 25 * 1024 * 1024
+        ? `${file.name} is too big. Videos must be 25 MB or smaller.`
+        : `${file.name} is not an MP4 file.`;
+      continue;
+    }
+    try {
+      videoStatus.textContent = `Uploading ${file.name}…`;
+      const response = await fetch("/api/videos", { method: "POST", body: file });
+      if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
+      if (!response.ok) throw new Error((await response.text()) || "Couldn't upload that video.");
+      const { src } = await response.json();
+      letterVideos.push({ type: "upload", src, name: file.name });
+      renderVideoList();
+      setMode("letter");
+      refreshDirty();
+      videoStatus.textContent = "Video added. Save changes to publish it.";
+    } catch (error) {
+      videoStatus.textContent = error.message || "Couldn't upload that video.";
+    }
+  }
 });
 
 tiktokUrl.addEventListener("keydown", event => {
@@ -650,15 +703,18 @@ fetch("/api/settings", { cache: "no-store" })
   })
   .then(settings => {
     photos = Array.isArray(settings.photos) ? settings.photos : [];
-    tiktoks = Array.isArray(settings.tiktoks)
-      ? settings.tiktoks.filter(id => typeof id === "string" && /^\d{15,25}$/.test(id)).slice(0, 12)
-      : [];
+    letterVideos = Array.isArray(settings.letterVideos)
+      ? settings.letterVideos.filter(video => video && (
+        (video.type === "tiktok" && typeof video.id === "string" && /^\d{15,25}$/.test(video.id)) ||
+        (video.type === "upload" && typeof video.src === "string" && /^\/videos\/[a-f0-9]{16}\.mp4$/.test(video.src))
+      )).slice(0, 12)
+      : (Array.isArray(settings.tiktoks) ? settings.tiktoks.filter(id => typeof id === "string" && /^\d{15,25}$/.test(id)).slice(0, 12).map(id => ({ type: "tiktok", id })) : []);
     letterExtraSpace = Number.isInteger(settings.letterExtraSpace) && settings.letterExtraSpace >= 0 && settings.letterExtraSpace <= 4000
       ? settings.letterExtraSpace
       : 0;
     setFormValues(settings);
     renderPhotoList();
-    renderTikTokList();
+    renderVideoList();
     savedSnapshot = snapshot();
     loaded = true;
   })
@@ -695,17 +751,17 @@ async function save() {
     const response = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...currentValues(), photos, tiktoks, letterExtraSpace })
+      body: JSON.stringify({ ...currentValues(), photos, letterVideos, letterExtraSpace })
     });
     if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
     if (!response.ok) throw new Error((await response.text()) || `Save failed (${response.status}).`);
     const saved = await response.json();
     photos = saved.photos || [];
-    tiktoks = saved.tiktoks || [];
+    letterVideos = saved.letterVideos || [];
     letterExtraSpace = saved.letterExtraSpace || 0;
     setFormValues(saved);
     renderPhotoList();
-    renderTikTokList();
+    renderVideoList();
     savedSnapshot = snapshot();
     setStatus("Saved. Your changes are live for everyone.");
   } catch (error) {

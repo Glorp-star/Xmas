@@ -1,5 +1,5 @@
 // Builds a plain static copy of the site in ./dist for free hosts (Cloudflare Pages, Netlify, GitHub Pages).
-// Run: npm run export   (uses your saved /dev settings and photos, or the suggested wording if none)
+// Run: npm run export   (uses your saved /dev settings and media, or the suggested wording if none)
 const fs = require("node:fs");
 const path = require("node:path");
 const { readSettings, FAVICON } = require("./server.js");
@@ -29,5 +29,19 @@ if (fs.existsSync(photoSource)) {
   const used = new Set((settings.photos || []).map(photo => path.basename(photo.src)));
   fs.mkdirSync(path.join(out, "photos"), { recursive: true });
   for (const name of used) if (fs.existsSync(path.join(photoSource, name))) fs.copyFileSync(path.join(photoSource, name), path.join(out, "photos", name));
+}
+
+const videoSource = path.join(process.env.DATA_DIR || path.join(__dirname, "data"), "videos");
+const usedVideos = new Set((settings.letterVideos || [])
+  .filter(video => video && video.type === "upload" && typeof video.src === "string")
+  .map(video => path.basename(video.src)));
+if (usedVideos.size) {
+  fs.mkdirSync(path.join(out, "videos"), { recursive: true });
+  for (const name of usedVideos) {
+    if (!/^[a-f0-9]{16}\.mp4$/.test(name)) throw new Error("An uploaded video reference is invalid.");
+    const source = path.join(videoSource, name);
+    if (!fs.existsSync(source)) throw new Error(`Could not find uploaded video ${name} in the local data folder.`);
+    fs.copyFileSync(source, path.join(out, "videos", name));
+  }
 }
 console.log("Done. Upload the contents of the dist folder to your host.");

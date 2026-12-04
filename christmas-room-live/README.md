@@ -27,15 +27,17 @@ DEV_PASSWORD="choose-a-long-password" npm start
 ## What you can change at /dev
 
 Date and time of day, both headings, the note, your Christmas-day message, an optional
-button, photos, and TikTok videos. Add public TikTok video links, reorder them in the letter,
-and use the letter preview's **Resize letter** control to add space. Drag the bottom handle
-or use its arrow keys, confirm the size, then save to publish. Photos can be placed on the
-countdown page or letter (with size and tilt controls). A live preview updates as you type,
-and `Ctrl/Cmd+S` saves.
+button, photos, and videos. Add TikTok links or upload MP4 files up to 25 MB each (12 videos
+total). Uploaded clips use the browser's video controls without TikTok's social buttons.
+Reorder videos in the letter, and use the letter preview's **Resize letter** control to add
+space. Drag the bottom handle or use its arrow keys, confirm the size, then save to publish.
+Photos can be placed on the countdown page or letter (with size and tilt controls). A live
+preview updates as you type, and `Ctrl/Cmd+S` saves.
 
 ## Deploying
 
-- Settings live in `data/site-settings.json` and uploaded photos in `data/photos/`. Keep that folder on persistent storage.
+- Without MongoDB, settings and uploaded files live in `data/`; keep that folder on persistent storage.
+- With MongoDB, settings and photos are stored in their collections, and uploaded videos use GridFS.
 - Set `DEV_PASSWORD` in your host's environment and serve over HTTPS.
 - Five wrong admin sign-ins from one address lock it out for a minute.
 - `/healthz` returns `ok` for uptime checks.
@@ -43,7 +45,7 @@ and `Ctrl/Cmd+S` saves.
 ## Free hosting (static copy)
 
 Run `npm run export` to build a `dist` folder: the whole site as plain files, with your saved
-wording and photos. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
+wording, photos, and locally stored videos. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
 Create > Drag and drop). To change things later, run `npm start`, edit at /dev, save, run
 `npm run export` again and re-upload. You can also edit `settings.json` in `dist` with a text editor.
 
