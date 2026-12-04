@@ -480,7 +480,17 @@ function showAfterMessage(settings) {
     } else {
       paper.style.removeProperty("--letter-extra-space");
     }
-    letter.scrollIntoView({ block: "center", behavior: reducedMotion.matches ? "auto" : "smooth" });
+    const scrollLetterToTop = () => {
+      const top = letter.getBoundingClientRect().top + window.scrollY - 20;
+      window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion.matches ? "auto" : "smooth" });
+    };
+    if (reducedMotion.matches) {
+      scrollLetterToTop();
+    } else {
+      letter.addEventListener("animationend", event => {
+        if (event.target === letter && event.animationName === "unfurl") scrollLetterToTop();
+      }, { once: true });
+    }
   }
 
   if (reducedMotion.matches) {
