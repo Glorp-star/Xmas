@@ -29,8 +29,9 @@ DEV_PASSWORD="choose-a-long-password" npm start
 Date and time of day, both headings, the note, your Christmas-day message, an optional
 button, photos, and videos. Add TikTok links or upload MP4 files up to 25 MB each (12 videos
 total). Uploaded clips have custom play, seek, and mute controls without TikTok's social buttons.
-Reorder videos in the letter, and use the letter preview's **Resize letter** control to add
-space. Drag the bottom handle or use its arrow keys, confirm the size, then save to publish.
+Click an uploaded clip to expand it; its close button returns it to the letter and pauses
+playback. Reorder videos in the letter, and use the letter preview's **Resize letter** control
+to add space. Drag the bottom handle or use its arrow keys, confirm the size, then save to publish.
 Photos can be placed on the countdown page or letter (with size and tilt controls). A live
 preview updates as you type, and `Ctrl/Cmd+S` saves.
 

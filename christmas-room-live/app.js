@@ -289,6 +289,110 @@ function jingle() {
   }
 }
 
+const videoLightbox = (() => {
+  const dialog = document.createElement("dialog");
+  dialog.className = "video-lightbox";
+  dialog.setAttribute("aria-label", "Video");
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "video-lightbox-close";
+  closeButton.setAttribute("aria-label", "Close video");
+  closeButton.textContent = "×";
+  dialog.append(closeButton);
+  document.body.append(dialog);
+
+  let active = null;
+
+  function animateBetween(element, from, to) {
+    if (reducedMotion.matches || typeof element.animate !== "function" || !to.width || !to.height) return null;
+    return element.animate([
+      {
+        transformOrigin: "top left",
+        transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`
+      },
+      { transformOrigin: "top left", transform: "translate(0, 0) scale(1, 1)" }
+    ], { duration: 380, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "both" });
+  }
+
+  async function close() {
+    const current = active;
+    if (!current || current.closing) return;
+    current.closing = true;
+    current.video.pause();
+    const from = current.wrapper.getBoundingClientRect();
+    current.openAnimation?.cancel();
+
+    const animation = animateBetween(
+      current.wrapper,
+      from,
+      current.placeholder.getBoundingClientRect()
+    );
+    if (animation) {
+      try {
+        await animation.finished;
+      } catch {
+        // The animation may be cancelled if the page is dismissed.
+      }
+      animation.cancel();
+    }
+
+    dialog.close();
+    current.placeholder.replaceWith(current.wrapper);
+    active = null;
+    current.video.focus({ preventScroll: true });
+  }
+
+  closeButton.addEventListener("click", close);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    close();
+  });
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog) close();
+  });
+
+  return {
+    open(wrapper, video) {
+      if (active) return false;
+
+      const start = wrapper.getBoundingClientRect();
+      const placeholder = document.createElement("div");
+      placeholder.className = `${wrapper.className} video-tile-placeholder`;
+      placeholder.setAttribute("aria-hidden", "true");
+      wrapper.replaceWith(placeholder);
+
+      active = { wrapper, video, placeholder, closing: false, openAnimation: null };
+      dialog.showModal();
+      dialog.append(wrapper);
+      closeButton.focus({ preventScroll: true });
+
+      video.play().catch(error => {
+        if (!active || active.video !== video || active.closing) return;
+        const status = wrapper.querySelector(".letter-video-status");
+        if (status) {
+          status.textContent = error.name === "NotAllowedError"
+            ? "Tap play to start this video."
+            : "This video could not be played.";
+        }
+        if (error.name !== "NotAllowedError") console.error("Could not play expanded video:", error);
+      });
+
+      const animation = animateBetween(wrapper, start, wrapper.getBoundingClientRect());
+      if (animation) {
+        active.openAnimation = animation;
+        animation.finished.then(() => {
+          if (active?.openAnimation === animation) {
+            animation.cancel();
+            active.openAnimation = null;
+          }
+        }, () => {});
+      }
+      return true;
+    }
+  };
+})();
+
 function fillLetter(settings) {
   const params = new URLSearchParams(window.location.search);
   const name = (params.get("to") || settings.recipientName || "friend").trim().slice(0, 40) || "friend";
@@ -321,7 +425,23 @@ function fillLetter(settings) {
       frame.allow = "encrypted-media; fullscreen; picture-in-picture";
       wrapper.append(frame);
     } else if (video?.type === "upload" && typeof video.src === "string" && /^\/videos\/[a-f0-9]{16}\.mp4$/.test(video.src)) {
-      wrapper.append(window.createLetterVideoPlayer(video.src, video.name || `Uploaded video ${index + 1}`));
+      const player = window.createLetterVideoPlayer(video.src, video.name || `Uploaded video ${index + 1}`);
+      const media = player.querySelector("video");
+      wrapper.append(player);
+      wrapper.addEventListener("click", event => {
+        if (event.target.closest(".letter-video-controls")) return;
+        if (videoLightbox.open(wrapper, media)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }, true);
+      wrapper.addEventListener("keydown", event => {
+        if (event.target !== media || (event.code !== "Space" && event.code !== "Enter")) return;
+        if (videoLightbox.open(wrapper, media)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }, true);
     } else {
       console.error("Skipping an invalid video in the saved settings.");
       continue;
