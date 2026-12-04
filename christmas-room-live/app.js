@@ -1,4 +1,5 @@
 const $ = selector => document.querySelector(selector);
+const LETTER_DESIGN_WIDTH = 620;
 
 const els = {
   countdown: $("#countdown"),
@@ -540,7 +541,7 @@ function showAfterMessage(settings, autoOpen = false) {
     const paperWidth = paper.clientWidth;
     const extraSpace = Number(settings.letterExtraSpace);
     if (Number.isInteger(extraSpace) && extraSpace > 0 && extraSpace <= 4000 && paperWidth) {
-      paper.style.setProperty("--letter-extra-space", `${extraSpace * (paperWidth / 560)}px`);
+      paper.style.setProperty("--letter-extra-space", `${extraSpace * (paperWidth / LETTER_DESIGN_WIDTH)}px`);
     } else {
       paper.style.removeProperty("--letter-extra-space");
     }

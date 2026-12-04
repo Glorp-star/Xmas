@@ -5,6 +5,7 @@ const resetButton = document.querySelector("#reset-button");
 const content = document.querySelector("#pv-content");
 const thumb = document.querySelector("#pv-thumb");
 const tabs = [...document.querySelectorAll(".preview-tab")];
+const LETTER_DESIGN_WIDTH = 620;
 
 const photoList = document.querySelector("#photo-list");
 const photoInput = document.querySelector("#photo-input");
@@ -124,7 +125,7 @@ function remaining(values) {
 
 function updateResizeDraft(value, paper, handle, frame, letter, displayScale) {
   resizeDraft = Math.min(4000, Math.max(0, value));
-  const scale = paper.clientWidth / 560 || 1;
+  const scale = paper.clientWidth / LETTER_DESIGN_WIDTH || 1;
   paper.style.setProperty("--letter-extra-space", `${resizeDraft * scale}px`);
   if (frame && letter) frame.style.height = `${letter.offsetHeight * displayScale}px`;
   if (handle) handle.setAttribute("aria-valuenow", String(Math.round(resizeDraft)));
@@ -139,7 +140,7 @@ function wireLetterResize(handle, paper, displayScale, frame, letter) {
     event.preventDefault();
     const startY = event.clientY;
     const startHeight = resizeDraft;
-    const scale = paper.clientWidth / 560 * displayScale || 1;
+    const scale = paper.clientWidth / LETTER_DESIGN_WIDTH * displayScale || 1;
     handle.setPointerCapture(event.pointerId);
     const move = moveEvent => {
       updateResizeDraft(startHeight + (moveEvent.clientY - startY) / scale, paper, handle, frame, letter, displayScale);
@@ -336,14 +337,14 @@ function renderPreview() {
     frame.append(letter);
     content.append(frame);
 
-    const letterWidth = Math.min(560, document.querySelector(".admin-shell").clientWidth);
+    const letterWidth = Math.min(LETTER_DESIGN_WIDTH, document.querySelector(".admin-shell").clientWidth);
     letter.style.width = `${letterWidth}px`;
     const displayScale = Math.min(1, frame.clientWidth / letterWidth);
     letter.style.left = `${(frame.clientWidth - letterWidth * displayScale) / 2}px`;
     letter.style.transform = `scale(${displayScale})`;
 
     const desiredExtraSpace = resizeDraft === null ? letterExtraSpace : resizeDraft;
-    paper.style.setProperty("--letter-extra-space", `${desiredExtraSpace * (letterWidth / 560)}px`);
+    paper.style.setProperty("--letter-extra-space", `${desiredExtraSpace * (letterWidth / LETTER_DESIGN_WIDTH)}px`);
     if (resizeDraft !== null) {
       const handle = el("button", "Drag bottom");
       handle.type = "button";
