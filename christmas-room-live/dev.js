@@ -264,6 +264,7 @@ function renderPreview() {
     const letter = el("article", "", "letter pv-letter-content");
     letter.style.animation = "none";
     const paper = el("div", "", "letter-paper");
+    paper.append(window.createMemoryOrnament({ ...values, photos, voiceMessageSrc }));
     paper.append(el("p", "From the desk of", "from-desk"));
     paper.append(el("h2", "Santa Claus", "santa-name"));
     paper.append(el("p", `Dear ${values.recipientName || "friend"},`, "salutation"));
@@ -303,7 +304,6 @@ function renderPreview() {
     paper.append(embeds);
     const giftCard = window.createGiftCardPreview(values.giftCardCode);
     if (giftCard) paper.append(giftCard);
-    paper.append(window.createMemoryOrnament({ ...values, photos, voiceMessageSrc }));
     if (values.buttonLabel && values.buttonUrl) paper.append(el("span", values.buttonLabel, "holiday-link"));
 
     const footer = el("div", "", "letter-foot");

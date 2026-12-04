@@ -19,7 +19,7 @@
     const bauble = makeElement("span", "memory-ornament-bauble");
     bauble.setAttribute("aria-hidden", "true");
     bauble.append(makeElement("span", "memory-ornament-snowflake", "❄"));
-    trigger.append(bauble, makeElement("span", "memory-ornament-caption", "Open a memory"));
+    trigger.append(bauble, makeElement("span", "memory-ornament-caption", "Memory"));
 
     const dialog = makeElement("dialog", "memory-ornament-dialog");
     const keepsake = makeElement("div", "memory-ornament-keepsake");
