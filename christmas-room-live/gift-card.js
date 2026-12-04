@@ -64,11 +64,17 @@
     back.append(makeElement("span", "gift-card-back-brand", "STARBUCKS"));
     back.append(makeElement("span", "gift-card-back-message", "A warm little treat"));
     const scratchArea = makeElement("div", "gift-card-scratch-area");
-    const codeOutput = makeElement("output", "gift-card-code", code.trim());
-    codeOutput.hidden = true;
+    const characters = Array.from(code.trim());
+    const charactersPerLine = Math.ceil(characters.length / 3);
+    const codeLines = [];
+    for (let index = 0; index < characters.length; index += charactersPerLine) {
+      codeLines.push(characters.slice(index, index + charactersPerLine).join(""));
+    }
+    const codeOutput = makeElement("output", "gift-card-code", codeLines.join("\n"));
+    codeOutput.setAttribute("aria-hidden", "true");
     const scratchCanvas = makeElement("canvas", "gift-card-scratch");
     scratchCanvas.setAttribute("role", "img");
-    scratchCanvas.setAttribute("aria-label", "Rub the silver area several times to reveal the gift-card code");
+    scratchCanvas.setAttribute("aria-label", "Gift-card code is underneath. Rub away all of the silver foil to read it.");
     scratchArea.append(codeOutput, scratchCanvas);
     back.append(scratchArea);
     back.append(makeElement("span", "gift-card-back-footnote", "A little holiday coffee break"));
@@ -76,20 +82,15 @@
     stage.append(flipper);
 
     const instruction = makeElement("p", "gift-card-instruction", "Drag the card sideways to turn it over.");
-    const actions = makeElement("div", "gift-card-actions");
-    const revealButton = makeElement("button", "gift-card-reveal", "Reveal code instead");
-    revealButton.type = "button";
-    revealButton.hidden = true;
     const status = makeElement("p", "gift-card-status");
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    actions.append(revealButton);
-    dialog.append(closeButton, title, stage, instruction, actions, status);
+    dialog.append(closeButton, title, stage, instruction, status);
     section.append(openButton, dialog);
 
     const context = scratchCanvas.getContext("2d", { willReadFrequently: true });
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let revealed = false;
+    let scratchComplete = false;
     let scratching = false;
     let scratchChecks = 0;
     let lastScratchPoint = null;
@@ -135,14 +136,12 @@
       closing = false;
     }
 
-    function revealCode() {
-      if (revealed) return;
-      revealed = true;
-      codeOutput.hidden = false;
-      scratchCanvas.hidden = true;
-      revealButton.hidden = true;
-      instruction.textContent = "Your gift-card code is ready.";
-      status.textContent = "Gift-card code revealed.";
+    function announceCodeReveal() {
+      if (scratchComplete) return;
+      scratchComplete = true;
+      codeOutput.removeAttribute("aria-hidden");
+      instruction.textContent = "The code is showing. Rub away any silver still covering it.";
+      status.textContent = "Most of the scratch coating is cleared.";
     }
 
     function drawFoil() {
@@ -183,7 +182,7 @@
     }
 
     function eraseAt(event) {
-      if (!context || !foilReady || revealed) return;
+      if (!context || !foilReady) return;
       const bounds = scratchCanvas.getBoundingClientRect();
       const x = event.clientX - bounds.left;
       const y = event.clientY - bounds.top;
@@ -210,7 +209,7 @@
     }
 
     function checkScratchProgress() {
-      if (!context || !foilReady || revealed) return;
+      if (!context || !foilReady || scratchComplete) return;
       const pixels = context.getImageData(0, 0, scratchCanvas.width, scratchCanvas.height).data;
       let erased = 0;
       let sampled = 0;
@@ -219,7 +218,7 @@
         if (pixels[index] < 32) erased += 1;
         sampled += 1;
       }
-      if (sampled && erased / sampled >= 0.66) revealCode();
+      if (sampled && erased / sampled >= 0.98) announceCodeReveal();
     }
 
     function setFlipped(flipped) {
@@ -227,13 +226,12 @@
       front.setAttribute("aria-hidden", String(flipped));
       back.setAttribute("aria-hidden", String(!flipped));
       stage.setAttribute("aria-label", `Gift card, ${flipped ? "back" : "front"} side. Drag sideways or press an arrow key to turn it over.`);
-      revealButton.hidden = !flipped || revealed;
-      instruction.textContent = revealed
-        ? "Your gift-card code is ready."
+      instruction.textContent = scratchComplete
+        ? "The code is showing. Rub away any silver still covering it."
         : flipped
-          ? "Rub over most of the silver panel to reveal your code."
+          ? "Rub away all of the silver foil to read the code underneath."
           : "Drag the card sideways to turn it over.";
-      if (flipped && !foilReady && !revealed) window.requestAnimationFrame(drawFoil);
+      if (flipped && !foilReady) window.requestAnimationFrame(drawFoil);
     }
 
     stage.addEventListener("pointerdown", event => {
@@ -294,7 +292,6 @@
       closeButton.focus({ preventScroll: true });
     });
     closeButton.addEventListener("click", closeDialog);
-    revealButton.addEventListener("click", revealCode);
     dialog.addEventListener("click", event => {
       if (event.target === dialog) closeDialog();
     });
@@ -305,7 +302,7 @@
     dialog.addEventListener("close", () => setFlipped(false));
 
     scratchCanvas.addEventListener("pointerdown", event => {
-      if (!stage.classList.contains("is-flipped") || revealed || !foilReady) return;
+      if (!stage.classList.contains("is-flipped") || !foilReady) return;
       event.preventDefault();
       scratching = true;
       lastScratchPoint = null;
