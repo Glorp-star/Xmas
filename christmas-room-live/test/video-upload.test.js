@@ -90,7 +90,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(playerScriptResponse.headers.get("content-type"), /javascript/);
   const playerScript = await playerScriptResponse.text();
   assert.match(playerScript, /video\.addEventListener\("loadedmetadata", capturePosterFrame\)/);
-  assert.match(playerScript, /poster\.src = canvas\.toDataURL/);
+  assert.match(playerScript, /bestPoster = canvas\.toDataURL/);
+  assert.match(playerScript, /averageBrightness >= 20 && visibleRatio >= 0\.08/);
 
   const letterStylesResponse = await fetch(`${baseUrl}/home.css`);
   assert.equal(letterStylesResponse.status, 200);

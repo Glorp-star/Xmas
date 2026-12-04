@@ -82,8 +82,34 @@
       if (posterCaptureStarted || !Number.isFinite(video.duration) || video.duration <= 0) return;
       posterCaptureStarted = true;
 
+      const captureTimes = [...new Set([
+        Math.min(0.5, video.duration * 0.1),
+        Math.min(2, video.duration * 0.25),
+        Math.min(5, video.duration * 0.5),
+        Math.min(10, video.duration * 0.75)
+      ])].filter(time => time > 0);
+      let candidateIndex = 0;
+      let bestScore = -1;
+      let bestPoster = "";
+      let captureListener;
+      let scanning = true;
+
+      const finish = () => {
+        scanning = false;
+        if (bestPoster) {
+          poster.src = bestPoster;
+          poster.hidden = false;
+        }
+        if (video.paused) video.currentTime = 0;
+      };
+
       const capture = () => {
-        if (!video.paused) return;
+        captureListener = null;
+        if (!scanning) return;
+        if (!video.paused) {
+          scanning = false;
+          return;
+        }
         try {
           if (!video.videoWidth || !video.videoHeight) throw new Error("The video has no decoded frame.");
           const scale = Math.min(1, 320 / video.videoWidth, 320 / video.videoHeight);
@@ -93,27 +119,60 @@
           const context = canvas.getContext("2d");
           if (!context) throw new Error("Could not create a thumbnail canvas.");
           context.drawImage(video, 0, 0, canvas.width, canvas.height);
-          poster.src = canvas.toDataURL("image/jpeg", 0.72);
-          poster.hidden = false;
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let brightness = 0;
+          let visiblePixels = 0;
+          const pixelCount = pixels.length / 4;
+          for (let index = 0; index < pixels.length; index += 4) {
+            const luminance = pixels[index] * 0.2126 + pixels[index + 1] * 0.7152 + pixels[index + 2] * 0.0722;
+            brightness += luminance;
+            if (luminance > 18) visiblePixels += 1;
+          }
+          const averageBrightness = brightness / pixelCount;
+          const visibleRatio = visiblePixels / pixelCount;
+          const score = averageBrightness + visibleRatio * 30;
+          if (score > bestScore) {
+            bestScore = score;
+            bestPoster = canvas.toDataURL("image/jpeg", 0.72);
+          }
+          if (averageBrightness >= 20 && visibleRatio >= 0.08) {
+            finish();
+            return;
+          }
         } catch (error) {
           console.error("Could not create uploaded video thumbnail:", error);
           status.textContent = "Video preview could not be loaded.";
+          finish();
           return;
         }
+
+        candidateIndex += 1;
+        if (candidateIndex >= captureTimes.length) {
+          finish();
+          return;
+        }
+        captureListener = capture;
+        video.addEventListener("seeked", captureListener, { once: true });
         try {
-          video.currentTime = 0;
+          video.currentTime = captureTimes[candidateIndex];
         } catch (error) {
-          console.error("Could not reset video after creating its thumbnail:", error);
+          video.removeEventListener("seeked", captureListener);
+          captureListener = null;
+          console.error("Could not seek to another video frame:", error);
+          finish();
         }
       };
 
-      video.addEventListener("seeked", capture, { once: true });
+      captureListener = capture;
+      video.addEventListener("seeked", captureListener, { once: true });
       try {
-        video.currentTime = Math.min(1, video.duration * 0.1);
+        video.currentTime = captureTimes[0];
       } catch (error) {
-        video.removeEventListener("seeked", capture);
+        video.removeEventListener("seeked", captureListener);
+        captureListener = null;
         console.error("Could not seek to create uploaded video thumbnail:", error);
         status.textContent = "Video preview could not be loaded.";
+        finish();
       }
     }
 
