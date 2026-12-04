@@ -87,6 +87,10 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="delivery-sleigh"/);
   assert.match(indexHtml, /id="gift-card-container"/);
   assert.match(indexHtml, /id="memory-ornament-container"/);
+  assert.match(indexHtml, /id="advent-launcher"/);
+  assert.match(indexHtml, /id="advent-room"/);
+  assert.match(indexHtml, /id="advent-surprise"/);
+  assert.match(indexHtml, /id="advent-surprise-home"/);
   assert.match(indexHtml, /src="\/gift-card\.js"/);
   assert.match(indexHtml, /src="\/memory-ornament\.js"/);
   assert.doesNotMatch(indexHtml, /id="share-button"/);
@@ -140,6 +144,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(initialSettings.signatureName, "Santa Claus");
   assert.equal(initialSettings.memoryPhotoSrc, "");
   assert.equal(initialSettings.voiceMessageSrc, "");
+  assert.match(initialSettings.adventStartDate, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(initialSettings.adventCalendar.length, 21);
   assert.deepEqual(initialSettings.letterVideos, [{ type: "tiktok", id: legacyTikTokId }]);
   assert.equal(initialSettings.tiktoks, undefined);
 
@@ -205,14 +211,29 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   });
   assert.equal(invalidAudioUpload.status, 400);
 
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const photoUploadResponse = await fetch(`${baseUrl}/api/photos`, {
+    method: "POST",
+    headers: { Authorization: authorization },
+    body: png
+  });
+  assert.equal(photoUploadResponse.status, 200);
+  const uploadedPhoto = await photoUploadResponse.json();
+
   const settingsToSave = {
     ...initialSettings,
+    photos: [{ src: uploadedPhoto.src, page: "advent", x: 50, y: 50, w: 25, rot: 0 }],
     giftCardCode: "TEST-GIFT-CODE-123",
     giftCardPin: "00427626",
     memoryNote: "A favorite Christmas morning.",
     signatureClosing: "Warm wishes,",
     signatureName: "Maya",
     voiceMessageSrc: uploadedAudio.src,
+    adventCalendar: initialSettings.adventCalendar.map((day, index) => {
+      if (index === 0) return { ...day, title: "A favorite memory", message: "You make every day brighter.", photoSrc: uploadedPhoto.src, videoSrc: "" };
+      if (index === 1) return { ...day, videoSrc: uploaded.src };
+      return day;
+    }),
     letterVideos: [
       ...initialSettings.letterVideos,
       { type: "upload", src: uploaded.src, name: "holiday.mp4" }
@@ -236,7 +257,25 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(savedSettings.signatureClosing, "Warm wishes,");
   assert.equal(savedSettings.signatureName, "Maya");
   assert.equal(savedSettings.voiceMessageSrc, uploadedAudio.src);
+  assert.equal(savedSettings.adventCalendar[0].title, "A favorite memory");
+  assert.equal(savedSettings.adventCalendar[0].photoSrc, uploadedPhoto.src);
+  assert.equal(savedSettings.adventCalendar[1].videoSrc, uploaded.src);
   assert.deepEqual(savedSettings.letterVideos, settingsToSave.letterVideos);
+
+  const invalidAdventResponse = await fetch(`${baseUrl}/api/settings`, {
+    method: "POST",
+    headers: {
+      Authorization: authorization,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      ...savedSettings,
+      adventCalendar: savedSettings.adventCalendar.map((day, index) => index === 0
+        ? { ...day, photoSrc: "/photos/0123456789abcdef.jpg", videoSrc: "" }
+        : day)
+    })
+  });
+  assert.equal(invalidAdventResponse.status, 400);
 
   const invalidPinResponse = await fetch(`${baseUrl}/api/settings`, {
     method: "POST",
@@ -253,6 +292,8 @@ test("static export includes referenced uploaded MP4s", () => {
   const exportDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "xmas-static-export-"));
   const dataDirectory = path.join(exportDirectory, "data");
   const videoName = "0123456789abcdef.mp4";
+  const adventVideoName = "abcdef0123456789.mp4";
+  const adventPhotoName = "1122334455667788.jpg";
   const audioName = "fedcba9876543210.webm";
   const videoBytes = Buffer.from("test video bytes");
   const audioBytes = Buffer.from("test voice message bytes");
@@ -261,6 +302,7 @@ test("static export includes referenced uploaded MP4s", () => {
   try {
     fs.mkdirSync(path.join(dataDirectory, "videos"), { recursive: true });
     fs.mkdirSync(path.join(dataDirectory, "memory-audio"), { recursive: true });
+    fs.mkdirSync(path.join(dataDirectory, "photos"), { recursive: true });
     const musicDirectory = path.join(exportDirectory, "media", "music");
     fs.mkdirSync(musicDirectory, { recursive: true });
     const fontDirectory = path.join(exportDirectory, "fonts");
@@ -268,9 +310,18 @@ test("static export includes referenced uploaded MP4s", () => {
     fs.writeFileSync(path.join(fontDirectory, "Allura-Regular.ttf"), fontBytes);
     fs.writeFileSync(path.join(dataDirectory, "site-settings.json"), JSON.stringify({
       letterVideos: [{ type: "upload", src: `/videos/${videoName}`, name: "holiday.mp4" }],
+      photos: [{ src: `/photos/${adventPhotoName}`, page: "advent", x: 50, y: 50, w: 25, rot: 0 }],
+      adventCalendar: Array.from({ length: 21 }, (_, index) => ({
+        title: "",
+        message: "",
+        photoSrc: index === 0 ? `/photos/${adventPhotoName}` : "",
+        videoSrc: index === 0 ? `/videos/${adventVideoName}` : ""
+      })),
       voiceMessageSrc: `/memory-audio/${audioName}`
     }));
     fs.writeFileSync(path.join(dataDirectory, "videos", videoName), videoBytes);
+    fs.writeFileSync(path.join(dataDirectory, "videos", adventVideoName), Buffer.from("advent video bytes"));
+    fs.writeFileSync(path.join(dataDirectory, "photos", adventPhotoName), Buffer.from("advent photo bytes"));
     fs.writeFileSync(path.join(dataDirectory, "memory-audio", audioName), audioBytes);
 
     for (const file of ["server.js", "export.js"]) {
@@ -292,11 +343,19 @@ test("static export includes referenced uploaded MP4s", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(
       fs.readdirSync(path.join(exportDirectory, "dist", "videos")),
-      [videoName]
+      [adventVideoName, videoName].sort()
     );
     assert.deepEqual(
       fs.readFileSync(path.join(exportDirectory, "dist", "videos", videoName)),
       videoBytes
+    );
+    assert.equal(
+      fs.readFileSync(path.join(exportDirectory, "dist", "videos", adventVideoName), "utf8"),
+      "advent video bytes"
+    );
+    assert.equal(
+      fs.readFileSync(path.join(exportDirectory, "dist", "photos", adventPhotoName), "utf8"),
+      "advent photo bytes"
     );
     assert.deepEqual(
       fs.readFileSync(path.join(exportDirectory, "dist", "memory-audio", audioName)),

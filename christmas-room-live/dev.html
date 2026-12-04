@@ -162,9 +162,20 @@
 
           <fieldset class="settings-group">
             <legend>Photos</legend>
-            <small class="field-hint">Add pictures, then drag them around in the preview on the right to put them exactly where you want. Pick which page each one appears on.</small>
+            <small class="field-hint">Add up to 33 pictures, then drag them around in the preview on the right to put them exactly where you want. A picture can also be chosen for an Advent door.</small>
             <label class="ghost-button upload-button">Add a photo<input id="photo-input" type="file" accept="image/*" multiple></label>
             <div class="photo-list" id="photo-list"></div>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend>Advent calendar</legend>
+            <p class="field-hint">Visitors open the Advent button beside the countdown, then choose any door that has unlocked. Doors unlock daily for 21 days.</p>
+            <label class="field">
+              <span class="field-head"><span>First door unlocks</span></span>
+              <input name="adventStartDate" type="date" required>
+              <small>Each door is dated and opens at midnight in the visitor’s own time zone.</small>
+            </label>
+            <div class="advent-admin-days" id="advent-admin-days"></div>
           </fieldset>
 
           <div class="form-actions">
@@ -179,6 +190,7 @@
             <button class="preview-tab" role="tab" id="tab-countdown" aria-selected="true" type="button">Countdown</button>
             <button class="preview-tab" role="tab" id="tab-envelope" aria-selected="false" type="button">Envelope</button>
             <button class="preview-tab" role="tab" id="tab-letter" aria-selected="false" type="button">Letter</button>
+            <button class="preview-tab" role="tab" id="tab-advent" aria-selected="false" type="button">Advent</button>
           </div>
           <div class="letter-preview-tools" id="letter-preview-tools" hidden>
             <button class="ghost-button" id="resize-letter" type="button">Resize letter</button>

@@ -431,7 +431,7 @@ h1, h2 {
 .counter.is-near { color: var(--gold); }
 .field small { color: var(--mist); font-size: 12px; line-height: 1.5; }
 
-.field input, .field textarea {
+.field input, .field textarea, .field select {
   width: 100%;
   min-height: 46px;
   padding: 12px 14px;
@@ -446,9 +446,10 @@ h1, h2 {
   transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
 }
 
-.field input:focus, .field textarea:focus { border-color: rgba(239, 201, 121, .7); box-shadow: 0 0 0 3px rgba(239, 201, 121, .1), 0 1px 0 rgba(255, 255, 255, .08) inset; }
-.field input::placeholder { color: rgba(184, 203, 208, .55); }
+.field input:focus, .field textarea:focus, .field select:focus { border-color: rgba(239, 201, 121, .7); box-shadow: 0 0 0 3px rgba(239, 201, 121, .1), 0 1px 0 rgba(255, 255, 255, .08) inset; }
+.field input::placeholder, .field textarea::placeholder { color: rgba(184, 203, 208, .55); }
 .field textarea { min-height: 112px; resize: vertical; line-height: 1.65; }
+.field select { min-height: 46px; padding: 10px 14px; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 
 .form-actions {
@@ -679,4 +680,28 @@ body.is-christmas .photo-layer { display: none; }
   .photo-row { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
   .photo-row .photo-controls { grid-column: 1 / -1; }
   .photo-row > .ghost-button { grid-column: 2; justify-self: end; }
+}
+
+/* ---------- Advent calendar settings and preview ---------- */
+.advent-admin-days { display: grid; gap: 10px; margin-top: 20px; }
+.advent-admin-day { padding: 14px 16px 18px; border: 1px solid rgba(220, 244, 241, .14); border-radius: 14px; background: rgba(3, 17, 29, .24); }
+.advent-admin-day[open] { border-color: rgba(239, 201, 121, .32); }
+.advent-admin-day summary { color: #f0d99b; cursor: pointer; font-family: var(--display); font-size: 19px; }
+.advent-admin-day summary::marker { color: #f0d99b; }
+.advent-admin-day .field-head { color: var(--snow); }
+.advent-admin-day .field textarea { min-height: 78px; }
+.advent-admin-day .advent-upload { margin: 12px 8px 0 0; }
+.advent-admin-day .field-hint { overflow-wrap: anywhere; }
+.pv-advent-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 18px; }
+.pv-advent-door { min-height: 40px; border: 1px solid rgba(239, 201, 121, .48); border-radius: 9px; background: linear-gradient(145deg, #8e3037, #55212b); color: #fff5d8; font: inherit; font-family: var(--display); font-size: 21px; cursor: pointer; }
+.pv-advent-door:nth-child(3n + 2) { background: linear-gradient(145deg, #356c50, #1d463d); }
+.pv-advent-door:disabled { filter: saturate(.5); opacity: .6; cursor: not-allowed; }
+.pv-advent-door:focus-visible { outline: 2px solid #fff0bd; outline-offset: 2px; }
+.pv-advent-reveal { margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(220, 244, 241, .18); }
+.pv-advent-reveal h3 { margin: 0; color: #f0d99b; font-family: var(--display); font-size: 23px; font-weight: 400; }
+.pv-advent-reveal p { margin-top: 6px; }
+.pv-advent-reveal img, .pv-advent-reveal video { display: block; width: min(100%, 300px); max-height: 220px; margin: 12px auto 0; border-radius: 10px; object-fit: contain; }
+@media (max-width: 480px) {
+  .advent-admin-day { padding: 12px; }
+  .advent-admin-day .advent-upload { margin-right: 4px; padding: 0 14px; }
 }

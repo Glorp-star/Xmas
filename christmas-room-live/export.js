@@ -33,6 +33,9 @@ const videoSource = path.join(process.env.DATA_DIR || path.join(__dirname, "data
 const usedVideos = new Set((settings.letterVideos || [])
   .filter(video => video && video.type === "upload" && typeof video.src === "string")
   .map(video => path.basename(video.src)));
+for (const day of settings.adventCalendar || []) {
+  if (typeof day?.videoSrc === "string" && day.videoSrc) usedVideos.add(path.basename(day.videoSrc));
+}
 if (usedVideos.size) {
   fs.mkdirSync(path.join(out, "videos"), { recursive: true });
   for (const name of usedVideos) {

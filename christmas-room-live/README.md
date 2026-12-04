@@ -32,10 +32,15 @@ total). Uploaded clips have custom play, seek, and mute controls without TikTok'
 Click an uploaded clip to expand it; its close button returns it to the letter and pauses
 playback. Reorder videos in the letter, and use the letter preview's **Resize letter** control
 to add space. Drag the bottom handle or use its arrow keys, confirm the size, then save to publish.
-Photos can be placed on the countdown page or letter (with size and tilt controls). A live
+Add up to 33 photos; place them on the countdown page or letter (with size and tilt controls),
+or attach one to an Advent door. A live
 preview updates as you type, and `Ctrl/Cmd+S` saves.
 During the final seven days, Santa’s sleigh travels from the North Pole to your home. When it
 arrives, the envelope lands and opens to reveal the letter.
+The countdown also has a side-mounted Advent button. Open it for a full-screen calendar with
+21 date-numbered doors; one unlocks each day in the visitor’s local time zone. Set the first day
+in `/dev`, then add a note and an optional photo or MP4 to each door. The default calendar runs
+from December 4 through Christmas Eve.
 Add an optional Starbucks card number and PIN in /dev to show a scratch-to-reveal card below
 the letter videos. Each value has its own scratch area. The reveal is a fun interaction, not
 security: anyone with the public letter can get both values.
@@ -57,7 +62,7 @@ autoplay, it shows a single button to start the song.
 ## Free hosting (static copy)
 
 Run `npm run export` to build a `dist` folder: the whole site as plain files, with your saved
-wording, gift-card details, photos, videos, voice message, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
+wording, Advent calendar, gift-card details, photos, videos, voice message, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
 Create > Drag and drop). To change things later, run `npm start`, edit at /dev, save, run
 `npm run export` again and re-upload. You can also edit `settings.json` in `dist` with a text editor.
 

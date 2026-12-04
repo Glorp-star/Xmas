@@ -21,6 +21,7 @@ const videoList = document.querySelector("#letter-video-list");
 const videoInput = document.querySelector("#video-input");
 const tiktokUrl = document.querySelector("#tiktok-url");
 const videoStatus = document.querySelector("#video-status");
+const adventDaysContainer = document.querySelector("#advent-admin-days");
 const addTikTokButton = document.querySelector("#add-tiktok");
 const letterPreviewTools = document.querySelector("#letter-preview-tools");
 const resizeLetterButton = document.querySelector("#resize-letter");
@@ -33,6 +34,7 @@ const letterExtraOutput = document.querySelector("#letter-extra-output");
 
 let photos = [];
 let letterVideos = [];
+let adventCalendar = Array.from({ length: 21 }, () => ({ title: "", message: "", photoSrc: "", videoSrc: "" }));
 let voiceMessageSrc = "";
 let memoryRecorder = null;
 let memoryRecordingStream = null;
@@ -77,7 +79,7 @@ function setFormValues(settings) {
   renderPreview();
 }
 
-const snapshot = () => JSON.stringify({ values: currentValues(), photos, letterVideos, letterExtraSpace, voiceMessageSrc });
+const snapshot = () => JSON.stringify({ values: currentValues(), photos, letterVideos, adventCalendar, letterExtraSpace, voiceMessageSrc });
 
 function tikTokVideoId(value) {
   try {
@@ -104,6 +106,129 @@ function updateCounters() {
     counter.textContent = `${field.value.length} / ${field.maxLength}`;
     counter.classList.toggle("is-near", field.value.length > field.maxLength * 0.9);
   }
+}
+
+function adventDate(startDate, offset) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate || "")) return "";
+  const date = new Date(`${startDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== startDate) return "";
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+function formatAdventDate(date) {
+  if (!date) return "Choose the first door date";
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+}
+
+function normalizeAdventCalendar(value) {
+  return Array.from({ length: 21 }, (_, index) => {
+    const day = Array.isArray(value) ? value[index] : null;
+    return {
+      title: typeof day?.title === "string" ? day.title : "",
+      message: typeof day?.message === "string" ? day.message : "",
+      photoSrc: typeof day?.photoSrc === "string" ? day.photoSrc : "",
+      videoSrc: typeof day?.videoSrc === "string" ? day.videoSrc : ""
+    };
+  });
+}
+
+function renderAdventFields() {
+  const openDays = new Set([...adventDaysContainer.querySelectorAll(".advent-admin-day[open]")].map(details => Number(details.dataset.index)));
+  adventDaysContainer.replaceChildren();
+  const startDate = form.elements.namedItem("adventStartDate").value;
+  adventCalendar.forEach((day, index) => {
+    const date = adventDate(startDate, index);
+    const details = document.createElement("details");
+    details.className = "advent-admin-day";
+    details.dataset.index = String(index);
+    if (index === 0 || openDays.has(index)) details.open = true;
+    const summary = document.createElement("summary");
+    summary.textContent = `Door ${index + 1} · ${formatAdventDate(date)}`;
+    details.append(summary);
+
+    const titleLabel = document.createElement("label");
+    titleLabel.className = "field";
+    const titleHead = el("span", "Surprise title", "field-head");
+    const title = document.createElement("input");
+    title.type = "text";
+    title.maxLength = 100;
+    title.value = day.title;
+    title.placeholder = "A little holiday thought";
+    title.addEventListener("input", () => { day.title = title.value; });
+    titleLabel.append(titleHead, title);
+
+    const messageLabel = document.createElement("label");
+    messageLabel.className = "field";
+    const messageHead = el("span", "Your note", "field-head");
+    const message = document.createElement("textarea");
+    message.rows = 3;
+    message.maxLength = 1200;
+    message.value = day.message;
+    message.placeholder = "Write a short note for this day.";
+    message.addEventListener("input", () => { day.message = message.value; });
+    messageLabel.append(messageHead, message);
+
+    const photoLabel = document.createElement("label");
+    photoLabel.className = "field";
+    const photoHead = el("span", "Photo (optional)", "field-head");
+    const photo = document.createElement("select");
+    photo.dataset.adventPhotoSelect = String(index);
+    photo.setAttribute("aria-label", `Photo for door ${index + 1}`);
+    const noPhoto = el("option", "No photo");
+    noPhoto.value = "";
+    photo.append(noPhoto);
+    for (const item of photos) {
+      const option = el("option", item.src.split("/").pop());
+      option.value = item.src;
+      photo.append(option);
+    }
+    photo.value = day.photoSrc;
+    photo.addEventListener("change", () => {
+      day.photoSrc = photo.value;
+      if (photo.value) day.videoSrc = "";
+      renderAdventFields();
+      renderPreview();
+      refreshDirty();
+      adventDaysContainer.querySelector(`[data-advent-photo-select="${index}"]`).focus();
+    });
+    photoLabel.append(photoHead, photo);
+
+    const uploadPhotoLabel = el("label", "", "ghost-button upload-button advent-upload");
+    uploadPhotoLabel.append("Upload a photo");
+    const photoInput = document.createElement("input");
+    photoInput.type = "file";
+    photoInput.accept = "image/*";
+    photoInput.dataset.adventPhotoIndex = String(index);
+    photoInput.setAttribute("aria-label", `Upload a photo for door ${index + 1}`);
+    uploadPhotoLabel.append(photoInput);
+
+    const videoLabel = el("label", "", "ghost-button upload-button advent-upload");
+    videoLabel.append("Upload an MP4");
+    const videoInput = document.createElement("input");
+    videoInput.type = "file";
+    videoInput.accept = "video/mp4,.mp4";
+    videoInput.dataset.adventVideoIndex = String(index);
+    videoInput.setAttribute("aria-label", `Upload an MP4 for door ${index + 1}`);
+    videoLabel.append(videoInput);
+
+    details.append(titleLabel, messageLabel, photoLabel, uploadPhotoLabel, videoLabel);
+    if (day.videoSrc) {
+      const videoStatus = el("p", `Video added: ${day.videoSrc.split("/").pop()}`, "field-hint");
+      const removeVideo = el("button", "Remove video", "ghost-button");
+      removeVideo.type = "button";
+      removeVideo.addEventListener("click", () => {
+        day.videoSrc = "";
+        renderAdventFields();
+        renderPreview();
+        refreshDirty();
+        adventDaysContainer.querySelector(`[data-advent-video-index="${index}"]`).focus();
+      });
+      details.append(videoStatus, removeVideo);
+    }
+    adventDaysContainer.append(details);
+  });
 }
 
 /* ---------- preview (textContent only, never innerHTML) ---------- */
@@ -256,6 +381,41 @@ function renderPreview() {
     const paint = () => remaining(currentValues()).forEach((n, i) => { boxes[i].textContent = String(n).padStart(2, "0"); });
     paint();
     ticker = window.setInterval(paint, 1000);
+  } else if (mode === "advent") {
+    const grid = el("div", "", "pv-advent-grid");
+    const reveal = el("div", "", "pv-advent-reveal");
+    const startDate = values.adventStartDate || "";
+    const today = new Date();
+    const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const todayIndex = Math.floor((Date.parse(`${todayString}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86400000);
+    adventCalendar.forEach((day, index) => {
+      const date = adventDate(startDate, index);
+      const door = el("button", date ? String(Number(date.slice(-2))) : String(index + 1), "pv-advent-door");
+      door.type = "button";
+      door.disabled = !date || !Number.isFinite(todayIndex) || index > todayIndex;
+      door.setAttribute("aria-label", `Preview ${formatAdventDate(date)}`);
+      door.addEventListener("click", () => {
+        reveal.replaceChildren(
+          el("h3", day.title || "A little surprise"),
+          el("p", day.message || "A little surprise is waiting for you today.")
+        );
+        if (day.photoSrc) {
+          const image = document.createElement("img");
+          image.src = day.photoSrc;
+          image.alt = day.title || "Advent calendar photo";
+          reveal.append(image);
+        } else if (day.videoSrc) {
+          const video = document.createElement("video");
+          video.src = day.videoSrc;
+          video.controls = true;
+          video.playsInline = true;
+          video.preload = "metadata";
+          reveal.append(video);
+        }
+      });
+      grid.append(door);
+    });
+    content.append(el("h2", "The Advent Calendar"), el("p", "Click an unlocked door to preview its surprise."), grid, reveal);
   } else if (mode === "envelope") {
     const envelope = el("div", "", "pv-env");
     envelope.append(el("span", "❄", "pv-seal"));
@@ -451,7 +611,7 @@ function renderPhotoList() {
     const controls = el("div", "", "photo-controls");
     const where = document.createElement("select");
     where.setAttribute("aria-label", "Show this photo on");
-    for (const [value, label] of [["countdown", "On the countdown page"], ["letter", "On the letter"]]) {
+    for (const [value, label] of [["countdown", "On the countdown page"], ["letter", "On the letter"], ["advent", "In the Advent calendar"]]) {
       const option = el("option", label);
       option.value = value;
       where.append(option);
@@ -487,7 +647,14 @@ function renderPhotoList() {
     remove.type = "button";
     remove.addEventListener("click", () => {
       photos = photos.filter(item => item !== photo);
+      if (form.elements.namedItem("memoryPhotoSrc").value === photo.src) {
+        form.elements.namedItem("memoryPhotoSrc").value = "";
+      }
+      for (const day of adventCalendar) {
+        if (day.photoSrc === photo.src) day.photoSrc = "";
+      }
       renderPhotoList();
+      renderAdventFields();
       renderPreview();
       refreshDirty();
     });
@@ -796,31 +963,73 @@ async function shrink(file) {
   return new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error())), type, 0.86));
 }
 
+async function uploadPhotoAsset(file, page) {
+  if (photos.length >= 33) throw new Error("That's the most photos (33). Remove one to add another.");
+  const body = await shrink(file);
+  const response = await fetch("/api/photos", { method: "POST", body });
+  if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
+  if (!response.ok) throw new Error((await response.text()) || "Couldn't upload that photo.");
+  const { src } = await response.json();
+  const offset = (photos.length * 6) % 24;
+  photos.push({ src, page, x: 40 + offset, y: 40 + offset, w: 25, rot: 0 });
+  selectedPhoto = src;
+  return src;
+}
+
 photoInput.addEventListener("change", async () => {
   const chosen = [...photoInput.files];
   photoInput.value = "";
   for (const file of chosen) {
-    if (photos.length >= 12) {
-      setStatus("That's the most photos (12). Remove one to add another.", "error");
-      break;
-    }
     try {
       setStatus("Uploading photo…");
-      const body = await shrink(file);
-      const response = await fetch("/api/photos", { method: "POST", body });
-      if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
-      if (!response.ok) throw new Error((await response.text()) || "Couldn't upload that photo.");
-      const { src } = await response.json();
-      const offset = (photos.length * 6) % 24;
-      photos.push({ src, page: mode === "letter" ? "letter" : "countdown", x: 40 + offset, y: 40 + offset, w: 25, rot: 0 });
-      selectedPhoto = src;
-      if (mode === "envelope") mode = "countdown";
-      setMode(photos[photos.length - 1].page);
+      const page = mode === "letter" || mode === "advent" ? mode : "countdown";
+      await uploadPhotoAsset(file, page);
       renderPhotoList();
+      renderAdventFields();
+      if (page !== mode) setMode(page);
       setStatus("Photo added. Drag it where you want it, then save.", "dirty");
     } catch (error) {
       setStatus(error.message || "Couldn't upload that photo.", "error");
     }
+  }
+});
+
+adventDaysContainer.addEventListener("change", async event => {
+  const target = event.target;
+  const index = Number(target.dataset.adventPhotoIndex || target.dataset.adventVideoIndex);
+  if (!Number.isInteger(index) || index < 0 || index >= adventCalendar.length || !target.files?.[0]) return;
+  const file = target.files[0];
+  target.value = "";
+  const day = adventCalendar[index];
+  try {
+    if (target.dataset.adventPhotoIndex !== undefined) {
+      setStatus(`Uploading photo for ${formatAdventDate(adventDate(form.elements.namedItem("adventStartDate").value, index))}…`);
+      day.photoSrc = await uploadPhotoAsset(file, "advent");
+      day.videoSrc = "";
+      renderPhotoList();
+      renderAdventFields();
+      adventDaysContainer.querySelector(`[data-advent-photo-index="${index}"]`).focus();
+      setStatus("Photo added to the Advent door. Save changes to publish it.", "dirty");
+    } else {
+      if (!file.name.toLowerCase().endsWith(".mp4") || file.size > 25 * 1024 * 1024) {
+        throw new Error(file.size > 25 * 1024 * 1024
+          ? `${file.name} is too big. Videos must be 25 MB or smaller.`
+          : `${file.name} is not an MP4 file.`);
+      }
+      setStatus(`Uploading video for ${formatAdventDate(adventDate(form.elements.namedItem("adventStartDate").value, index))}…`);
+      const response = await fetch("/api/videos", { method: "POST", body: file });
+      if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
+      if (!response.ok) throw new Error((await response.text()) || "Couldn't upload that video.");
+      const { src } = await response.json();
+      day.videoSrc = src;
+      day.photoSrc = "";
+      renderAdventFields();
+      adventDaysContainer.querySelector(`[data-advent-video-index="${index}"]`).focus();
+      setStatus("Video added to the Advent door. Save changes to publish it.", "dirty");
+    }
+    renderPreview();
+  } catch (error) {
+    setStatus(error.message || "Couldn't upload Advent media.", "error");
   }
 });
 
@@ -829,8 +1038,10 @@ for (const tab of tabs) {
 }
 
 window.addEventListener("resize", () => {
-  if (mode === "letter") renderPreview();
+  if (mode === "letter" || mode === "advent") renderPreview();
 });
+
+form.elements.namedItem("adventStartDate").addEventListener("input", renderAdventFields);
 
 form.addEventListener("input", () => {
   updateCounters();
@@ -847,6 +1058,7 @@ fetch("/api/settings", { cache: "no-store" })
   })
   .then(settings => {
     photos = Array.isArray(settings.photos) ? settings.photos : [];
+    adventCalendar = normalizeAdventCalendar(settings.adventCalendar);
     renderMemoryPhotoChoices();
     voiceMessageSrc = typeof settings.voiceMessageSrc === "string" &&
       /^\/memory-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(settings.voiceMessageSrc)
@@ -863,6 +1075,7 @@ fetch("/api/settings", { cache: "no-store" })
       ? settings.letterExtraSpace
       : 0;
     setFormValues(settings);
+    renderAdventFields();
     renderPhotoList();
     renderVideoList();
     savedSnapshot = snapshot();
@@ -882,6 +1095,8 @@ resetButton.addEventListener("click", async () => {
     delete defaults.targetDate; // keep the owner's date, time and video
     delete defaults.targetTime;
     delete defaults.backgroundVideo;
+    delete defaults.adventStartDate;
+    delete defaults.adventCalendar;
     setFormValues(defaults);
     refreshDirty();
     setStatus("Suggested wording restored. Save to publish it.", "dirty");
@@ -922,17 +1137,19 @@ async function save() {
     const response = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...currentValues(), photos, letterVideos, letterExtraSpace, voiceMessageSrc })
+      body: JSON.stringify({ ...currentValues(), photos, letterVideos, adventCalendar, letterExtraSpace, voiceMessageSrc })
     });
     if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
     if (!response.ok) throw new Error((await response.text()) || `Save failed (${response.status}).`);
     const saved = await response.json();
     photos = saved.photos || [];
     letterVideos = saved.letterVideos || [];
+    adventCalendar = normalizeAdventCalendar(saved.adventCalendar);
     letterExtraSpace = saved.letterExtraSpace || 0;
     voiceMessageSrc = saved.voiceMessageSrc || "";
     setMemoryAudioPreview(voiceMessageSrc);
     setFormValues(saved);
+    renderAdventFields();
     renderPhotoList();
     renderVideoList();
     savedSnapshot = snapshot();

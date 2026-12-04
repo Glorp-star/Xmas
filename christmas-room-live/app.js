@@ -592,6 +592,221 @@ function showAfterMessage(settings, autoOpen = false) {
   }
 }
 
+/* ---------- Advent calendar ---------- */
+
+const advent = {
+  launcher: $("#advent-launcher"),
+  room: $("#advent-room"),
+  back: $("#advent-back"),
+  grid: $("#advent-grid"),
+  intro: $("#advent-intro"),
+  progress: $("#advent-progress"),
+  surprise: $("#advent-surprise"),
+  closeSurprise: $("#advent-surprise-close"),
+  surpriseHome: $("#advent-surprise-home"),
+  surpriseDate: $("#advent-surprise-date"),
+  surpriseTitle: $("#advent-surprise-title"),
+  surpriseMessage: $("#advent-surprise-message"),
+  surpriseMedia: $("#advent-surprise-media"),
+  doors: [],
+  startDate: "",
+  days: []
+};
+
+function addCalendarDays(value, days) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return "";
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return "";
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function localDateString(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function calendarDayIndex(date) {
+  const timestamp = Date.parse(`${date}T00:00:00Z`);
+  const start = Date.parse(`${advent.startDate}T00:00:00Z`);
+  return Number.isFinite(timestamp) && Number.isFinite(start)
+    ? Math.floor((timestamp - start) / 86400000)
+    : -1;
+}
+
+function localCalendarLabel(date) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+}
+
+function paintAdventDoors() {
+  if (!advent.startDate) return;
+  const todayIndex = calendarDayIndex(localDateString());
+  for (const { button, date, index } of advent.doors) {
+    const unlocked = index <= todayIndex;
+    button.disabled = !unlocked;
+    button.classList.toggle("is-locked", !unlocked);
+    button.setAttribute(
+      "aria-label",
+      unlocked
+        ? `Open the surprise for ${localCalendarLabel(date)}`
+        : `${localCalendarLabel(date)} is locked until that day`
+    );
+    button.querySelector(".advent-door-mark").textContent = unlocked ? "✦" : "•";
+    button.querySelector(".advent-door-hint").textContent = unlocked ? "Open" : "Wait";
+  }
+  const openedCount = Math.max(0, Math.min(advent.days.length, todayIndex + 1));
+  advent.progress.textContent = openedCount
+    ? `${openedCount} of ${advent.days.length} surprises are ready`
+    : "The first surprise is on its way.";
+}
+
+function showAdventSurprise(index) {
+  const entry = advent.days[index];
+  const date = addCalendarDays(advent.startDate, index);
+  if (!entry || calendarDayIndex(localDateString()) < index) return;
+
+  advent.surpriseDate.textContent = localCalendarLabel(date);
+  advent.surpriseTitle.textContent = entry.title || "A little surprise";
+  advent.surpriseMessage.textContent = entry.message || "A little surprise is waiting for you today.";
+  advent.surpriseMedia.replaceChildren();
+  if (entry.photoSrc) {
+    const image = document.createElement("img");
+    image.src = entry.photoSrc;
+    image.alt = entry.title || "Today's Advent calendar surprise";
+    image.loading = "lazy";
+    advent.surpriseMedia.append(image);
+  } else if (entry.videoSrc) {
+    const video = document.createElement("video");
+    video.src = entry.videoSrc;
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.setAttribute("aria-label", entry.title || "Today's Advent calendar video");
+    advent.surpriseMedia.append(video);
+  }
+  advent.surprise.showModal();
+  advent.closeSurprise.focus();
+}
+
+function renderAdventCalendar(settings) {
+  const targetDate = addCalendarDays(settings.targetDate, 0) ? settings.targetDate : "";
+  const fallbackStart = targetDate ? addCalendarDays(targetDate, -21) : "";
+  advent.startDate = addCalendarDays(settings.adventStartDate, 0)
+    ? settings.adventStartDate
+    : fallbackStart;
+  advent.days = Array.from({ length: 21 }, (_, index) => {
+    const value = Array.isArray(settings.adventCalendar) ? settings.adventCalendar[index] : null;
+    return {
+      title: typeof value?.title === "string" ? value.title : "",
+      message: typeof value?.message === "string" ? value.message : "",
+      photoSrc: typeof value?.photoSrc === "string" ? value.photoSrc : "",
+      videoSrc: typeof value?.videoSrc === "string" ? value.videoSrc : ""
+    };
+  });
+  if (!advent.startDate) {
+    advent.launcher.hidden = true;
+    return;
+  }
+
+  document.body.classList.add("has-advent-calendar");
+  advent.intro.textContent = `One small surprise each day, from ${localCalendarLabel(advent.startDate)} through ${localCalendarLabel(addCalendarDays(advent.startDate, advent.days.length - 1))}.`;
+  advent.grid.replaceChildren();
+  advent.doors = [];
+  advent.days.forEach((entry, index) => {
+    const date = addCalendarDays(advent.startDate, index);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "advent-door";
+    const number = document.createElement("span");
+    number.className = "advent-door-number";
+    number.textContent = String(Number(date.slice(-2)));
+    const mark = document.createElement("span");
+    mark.className = "advent-door-mark";
+    mark.setAttribute("aria-hidden", "true");
+    const hint = document.createElement("span");
+    hint.className = "advent-door-hint";
+    button.append(number, mark, hint);
+    button.addEventListener("click", () => {
+      button.classList.add("is-opening");
+      window.setTimeout(() => {
+        button.classList.remove("is-opening");
+        if (advent.room.classList.contains("is-open")) showAdventSurprise(index);
+      }, reducedMotion.matches ? 0 : 360);
+    });
+    advent.doors.push({ button, date, index });
+    advent.grid.append(button);
+  });
+  paintAdventDoors();
+}
+
+function openAdventRoom() {
+  if (advent.room.hidden) {
+    const rect = advent.launcher.getBoundingClientRect();
+    advent.launcher.style.setProperty("--travel-x", `${window.innerWidth / 2 - rect.left - rect.width / 2}px`);
+    advent.launcher.style.setProperty("--travel-y", `${window.innerHeight / 2 - rect.top - rect.height / 2}px`);
+    advent.launcher.classList.add("is-traveling");
+    advent.room.hidden = false;
+    document.body.classList.add("is-advent-open");
+    advent.launcher.setAttribute("aria-expanded", "true");
+    requestAnimationFrame(() => advent.room.classList.add("is-open"));
+    window.setTimeout(() => {
+      advent.launcher.classList.remove("is-traveling");
+      advent.launcher.style.removeProperty("--travel-x");
+      advent.launcher.style.removeProperty("--travel-y");
+      advent.back.focus();
+    }, reducedMotion.matches ? 0 : 360);
+  }
+}
+
+function closeAdventRoom() {
+  if (advent.surprise.open) return;
+  advent.room.classList.remove("is-open");
+  document.body.classList.remove("is-advent-open");
+  advent.launcher.setAttribute("aria-expanded", "false");
+  window.setTimeout(() => {
+    advent.room.hidden = true;
+    advent.launcher.focus();
+  }, reducedMotion.matches ? 0 : 360);
+}
+
+advent.launcher.addEventListener("click", openAdventRoom);
+advent.back.addEventListener("click", closeAdventRoom);
+advent.closeSurprise.addEventListener("click", () => advent.surprise.close());
+advent.surpriseHome.addEventListener("click", () => {
+  advent.surprise.close();
+  closeAdventRoom();
+});
+advent.surprise.addEventListener("close", () => {
+  advent.surpriseMedia.querySelector("video")?.pause();
+  if (!advent.room.hidden) advent.back.focus();
+});
+advent.surprise.addEventListener("click", event => {
+  if (event.target === advent.surprise) advent.surprise.close();
+});
+document.addEventListener("keydown", event => {
+  if (advent.room.hidden || advent.surprise.open) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeAdventRoom();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const focusable = [...advent.room.querySelectorAll("button:not(:disabled)")];
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+window.setInterval(paintAdventDoors, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) paintAdventDoors();
+});
+
 function startCountdown(settings) {
   $("#page-title").textContent = settings.countdownTitle;
   $("#countdown-note").textContent = settings.countdownNote;
@@ -734,6 +949,7 @@ loadSettings()
   .then(settings => {
     startVideo(settings.backgroundVideo);
     renderPhotos(settings, "countdown", $("#photo-layer"));
+    renderAdventCalendar(settings);
     // Owner shortcut: open /?preview=letter to see the Christmas-day reveal early.
     if (new URLSearchParams(window.location.search).get("preview") === "letter") {
       showAfterMessage(settings);

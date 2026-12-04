@@ -37,8 +37,11 @@ const TEXT_LIMITS = {
   signatureName: 100
 };
 
-const MAX_PHOTOS = 12;
+const MAX_PHOTOS = 33;
 const MAX_VIDEOS = 12;
+const ADVENT_DAYS = 21;
+const MAX_ADVENT_TITLE_LENGTH = 100;
+const MAX_ADVENT_MESSAGE_LENGTH = 1200;
 const MAX_LETTER_EXTRA_SPACE = 4000;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -84,10 +87,28 @@ function nextChristmas() {
   return `${year}-12-25`;
 }
 
+function addDays(value, days) {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function defaultAdventCalendar() {
+  return Array.from({ length: ADVENT_DAYS }, () => ({
+    title: "",
+    message: "",
+    photoSrc: "",
+    videoSrc: ""
+  }));
+}
+
 function defaultSettings() {
+  const targetDate = nextChristmas();
   return {
-    targetDate: nextChristmas(),
+    targetDate,
     targetTime: "00:00",
+    adventStartDate: addDays(targetDate, -ADVENT_DAYS),
+    adventCalendar: defaultAdventCalendar(),
     countdownTitle: "The night is getting brighter.",
     countdownNote: "A little holiday magic is on its way.",
     afterTitle: "Merry Christmas, and thank you for your lovely letter!",
@@ -351,8 +372,12 @@ function parseSettings(body) {
   if (typeof targetTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(targetTime)) {
     throw new SettingsValidationError("Choose a valid time of day.");
   }
+  const adventStartDate = input.adventStartDate === undefined ? addDays(input.targetDate, -ADVENT_DAYS) : input.adventStartDate;
+  if (!isRealDate(adventStartDate)) {
+    throw new SettingsValidationError("Choose a valid first day for the Advent calendar.");
+  }
 
-  const settings = { targetDate: input.targetDate, targetTime };
+  const settings = { targetDate: input.targetDate, targetTime, adventStartDate };
   const letterExtraSpace = input.letterExtraSpace === undefined ? 0 : Number(input.letterExtraSpace);
   if (!Number.isInteger(letterExtraSpace) || letterExtraSpace < 0 || letterExtraSpace > MAX_LETTER_EXTRA_SPACE) {
     throw new SettingsValidationError("Extra letter space must be between 0 and 4000 pixels.");
@@ -397,6 +422,7 @@ function parseSettings(body) {
   }
 
   settings.photos = parsePhotos(input.photos);
+  settings.adventCalendar = parseAdventCalendar(input.adventCalendar, settings.photos);
   const memoryPhotoSrc = input.memoryPhotoSrc === undefined ? "" : input.memoryPhotoSrc;
   if (typeof memoryPhotoSrc !== "string" || (memoryPhotoSrc && (
     !/^\/photos\/[a-f0-9]{16}\.(jpg|png|webp|gif)$/.test(memoryPhotoSrc) ||
@@ -468,12 +494,45 @@ function parsePhotos(value) {
     if (!PHOTO_NAME.test(name)) throw new SettingsValidationError("One of the photos is not valid.");
     return {
       src: `/photos/${name}`,
-      page: photo.page === "letter" ? "letter" : "countdown",
+      page: photo.page === "letter" || photo.page === "advent" ? photo.page : "countdown",
       x: clamp(Number(photo.x), 0, 100, 50),
       y: clamp(Number(photo.y), 0, 100, 50),
       w: clamp(Number(photo.w), 8, 70, 25),
       rot: clamp(Number(photo.rot), -30, 30, 0)
     };
+  });
+}
+
+function parseAdventCalendar(value, photos) {
+  if (value === undefined) value = defaultAdventCalendar();
+  if (!Array.isArray(value) || value.length !== ADVENT_DAYS) {
+    throw new SettingsValidationError(`The Advent calendar must have exactly ${ADVENT_DAYS} days.`);
+  }
+
+  const availablePhotos = new Set(photos.map(photo => photo.src));
+  return value.map((day, index) => {
+    if (!day || typeof day !== "object" || Array.isArray(day)) {
+      throw new SettingsValidationError(`Advent day ${index + 1} is not valid.`);
+    }
+
+    const title = day.title === undefined ? "" : day.title;
+    const message = day.message === undefined ? "" : day.message;
+    const photoSrc = day.photoSrc === undefined ? "" : day.photoSrc;
+    const videoSrc = day.videoSrc === undefined ? "" : day.videoSrc;
+    if (typeof title !== "string" || title.length > MAX_ADVENT_TITLE_LENGTH ||
+        typeof message !== "string" || message.length > MAX_ADVENT_MESSAGE_LENGTH) {
+      throw new SettingsValidationError(`Advent day ${index + 1} has text that is too long.`);
+    }
+    if (typeof photoSrc !== "string" || (photoSrc && !availablePhotos.has(photoSrc))) {
+      throw new SettingsValidationError(`Choose an uploaded photo for Advent day ${index + 1}.`);
+    }
+    if (typeof videoSrc !== "string" || (videoSrc && !/^\/videos\/[a-f0-9]{16}\.mp4$/.test(videoSrc))) {
+      throw new SettingsValidationError(`Choose an uploaded MP4 for Advent day ${index + 1}.`);
+    }
+    if (photoSrc && videoSrc) {
+      throw new SettingsValidationError(`Advent day ${index + 1} can have a photo or a video, not both.`);
+    }
+    return { title: title.trim(), message: message.trim(), photoSrc, videoSrc };
   });
 }
 
@@ -536,7 +595,10 @@ async function removeUnusedMemoryAudio(settings) {
 }
 
 async function removeUnusedVideos(settings) {
-  const used = new Set(settings.letterVideos.filter(video => video.type === "upload").map(video => video.src.slice("/videos/".length)));
+  const used = new Set([
+    ...settings.letterVideos.filter(video => video.type === "upload").map(video => video.src.slice("/videos/".length)),
+    ...settings.adventCalendar.filter(day => day.videoSrc).map(day => day.videoSrc.slice("/videos/".length))
+  ]);
   const cutoff = Date.now() - 60 * 60 * 1000;
   if (mongoUri) {
     const bucket = await getVideoBucket();
