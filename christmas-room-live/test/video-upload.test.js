@@ -136,6 +136,10 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(letterStyles, /\.letter-video-poster\s*\{/);
   assert.match(letterStyles, /font-family:\s*"Allura"/);
 
+  const adminStylesResponse = await fetch(`${baseUrl}/styles.css`);
+  assert.equal(adminStylesResponse.status, 200);
+  assert.match(await adminStylesResponse.text(), /\.pv-letter-frame \.pv-letter-content\s*\{[^}]*max-width:\s*none/);
+
   const letterFontResponse = await fetch(`${baseUrl}/fonts/Allura-Regular.ttf`);
   assert.equal(letterFontResponse.status, 200);
   assert.match(letterFontResponse.headers.get("content-type"), /font\/ttf/);
