@@ -53,7 +53,7 @@ body.home {
   text-shadow: 0 4px 40px rgba(6, 15, 26, .6);
 }
 .stage .hero-note { max-width: 44ch; margin: 20px auto 34px; color: #cfdfe0; font-size: 17px; line-height: 1.65; }
-.delivery-tracker { width: min(360px, 90vw); margin: -12px auto 22px; color: #cfdfe0; }
+.delivery-tracker { width: min(360px, 90vw); margin: 20px auto 0; color: #cfdfe0; }
 .delivery-map { display: block; width: 100%; height: auto; overflow: visible; }
 .delivery-route { fill: none; stroke: rgba(207, 223, 224, .42); stroke-width: 2; stroke-dasharray: 3 7; stroke-linecap: round; }
 .delivery-progress { fill: none; stroke: #f0d99b; stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray .6s cubic-bezier(.2, .8, .2, 1); }

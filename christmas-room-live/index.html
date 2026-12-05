@@ -36,6 +36,20 @@
       <section class="stage" id="stage" aria-labelledby="page-title">
         <h1 id="page-title">The night is getting brighter.</h1>
         <p class="hero-note" id="countdown-note">A little holiday magic is on its way.</p>
+        <div class="countdown" id="countdown" role="timer" aria-label="Time remaining until Christmas" hidden>
+          <div class="unit"><span class="time-value" id="days">--</span><span class="time-label">days</span></div>
+          <span class="sep" aria-hidden="true">:</span>
+          <div class="unit"><span class="time-value" id="hours">--</span><span class="time-label">hours</span></div>
+          <span class="sep" aria-hidden="true">:</span>
+          <div class="unit"><span class="time-value" id="minutes">--</span><span class="time-label">minutes</span></div>
+          <span class="sep" aria-hidden="true">:</span>
+          <div class="unit"><span class="time-value" id="seconds">--</span><span class="time-label">seconds</span></div>
+        </div>
+        <p class="countdown-footnote" id="countdown-footnote" hidden>Counting down…</p>
+        <aside class="eve-teaser" id="eve-teaser" hidden aria-label="Christmas Eve">
+          <span class="eve-teaser-star" aria-hidden="true">✦</span>
+          <span><strong>Christmas Eve</strong><br>Santa’s on his way. Your letter opens when the countdown ends.</span>
+        </aside>
         <figure class="delivery-tracker" id="delivery-tracker" role="img" aria-label="Santa’s sleigh is waiting at the North Pole.">
           <svg class="delivery-map" viewBox="0 0 360 76" aria-hidden="true" focusable="false">
             <path id="delivery-route" class="delivery-route" d="M28 48 C106 8 254 8 332 48"/>
@@ -53,21 +67,6 @@
           </svg>
           <figcaption class="delivery-labels"><span>North Pole</span><span>Your home</span></figcaption>
         </figure>
-        <aside class="eve-teaser" id="eve-teaser" hidden aria-label="Christmas Eve">
-          <span class="eve-teaser-star" aria-hidden="true">✦</span>
-          <span><strong>Christmas Eve</strong><br>Santa’s on his way. Your letter opens when the countdown ends.</span>
-        </aside>
-
-        <div class="countdown" id="countdown" role="timer" aria-label="Time remaining until Christmas" hidden>
-          <div class="unit"><span class="time-value" id="days">--</span><span class="time-label">days</span></div>
-          <span class="sep" aria-hidden="true">:</span>
-          <div class="unit"><span class="time-value" id="hours">--</span><span class="time-label">hours</span></div>
-          <span class="sep" aria-hidden="true">:</span>
-          <div class="unit"><span class="time-value" id="minutes">--</span><span class="time-label">minutes</span></div>
-          <span class="sep" aria-hidden="true">:</span>
-          <div class="unit"><span class="time-value" id="seconds">--</span><span class="time-label">seconds</span></div>
-        </div>
-        <p class="countdown-footnote" id="countdown-footnote" hidden>Counting down…</p>
         <p class="sr-only" id="countdown-sr" aria-live="polite"></p>
         <p class="load-error" id="load-error" role="alert" hidden>We couldn’t load the countdown. Check your connection and <a href="/">refresh the page</a>.</p>
       </section>
