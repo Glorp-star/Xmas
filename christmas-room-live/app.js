@@ -668,6 +668,7 @@ function showAdventSurprise(index) {
   advent.surpriseDate.textContent = localCalendarLabel(date);
   advent.surpriseTitle.textContent = entry.title || "A little surprise";
   advent.surpriseMessage.textContent = entry.message || "A little surprise is waiting for you today.";
+  advent.surpriseMedia.querySelector("audio")?.pause();
   advent.surpriseMedia.replaceChildren();
   if (entry.photoSrc) {
     const image = document.createElement("img");
@@ -684,7 +685,14 @@ function showAdventSurprise(index) {
     video.setAttribute("aria-label", entry.title || "Today's Advent calendar video");
     advent.surpriseMedia.append(video);
   }
-  if (entry.spotifyTrack?.id && /^[A-Za-z0-9]{22}$/.test(entry.spotifyTrack.id)) {
+  if (entry.audiusTrack?.id && /^[A-Za-z0-9]{1,32}$/.test(entry.audiusTrack.id)) {
+    const player = document.createElement("audio");
+    player.src = `/api/audius/tracks/${encodeURIComponent(entry.audiusTrack.id)}/stream`;
+    player.controls = true;
+    player.preload = "none";
+    player.setAttribute("aria-label", `Play ${entry.audiusTrack.title}`);
+    advent.surpriseMedia.append(player);
+  } else if (entry.spotifyTrack?.id && /^[A-Za-z0-9]{22}$/.test(entry.spotifyTrack.id)) {
     const player = document.createElement("iframe");
     player.src = `https://open.spotify.com/embed/track/${entry.spotifyTrack.id}?utm_source=generator`;
     player.title = `Play ${entry.spotifyTrack.title} on Spotify`;
@@ -715,6 +723,11 @@ function renderAdventCalendar(settings) {
         typeof value.spotifyTrack.id === "string" && /^[A-Za-z0-9]{22}$/.test(value.spotifyTrack.id) &&
         typeof value.spotifyTrack.title === "string" && typeof value.spotifyTrack.artist === "string"
         ? value.spotifyTrack
+        : null,
+      audiusTrack: value?.audiusTrack &&
+        typeof value.audiusTrack.id === "string" && /^[A-Za-z0-9]{1,32}$/.test(value.audiusTrack.id) &&
+        typeof value.audiusTrack.title === "string" && typeof value.audiusTrack.artist === "string"
+        ? value.audiusTrack
         : null
     };
   });
@@ -792,6 +805,7 @@ advent.surpriseHome.addEventListener("click", () => {
   closeAdventRoom();
 });
 advent.surprise.addEventListener("close", () => {
+  advent.surpriseMedia.querySelector("audio")?.pause();
   advent.surpriseMedia.querySelector("video")?.pause();
   advent.surpriseMedia.querySelector("iframe")?.remove();
   if (!advent.room.hidden) advent.back.focus();

@@ -39,10 +39,9 @@ During the final seven days, Santa’s sleigh travels from the North Pole to you
 arrives, the envelope lands and opens to reveal the letter.
 The countdown also has a side-mounted Advent button. Open it for a full-screen calendar with
 21 date-numbered doors; one unlocks each day in the visitor’s local time zone. Set the first day
-in `/dev`, then add a note, photo, MP4, or Spotify song to each door. Use **Search Spotify** in
-a door’s settings to find and add a track. The public calendar uses Spotify’s official player;
-listening is subject to Spotify’s account and playback requirements. The default calendar runs
-from December 4 through Christmas Eve.
+in `/dev`, then add a note, photo, MP4, or Audius song to each door. Use **Search Audius** in a
+door’s settings to find a track; streamable songs play on the site. The default calendar runs from
+December 4 through Christmas Eve.
 Add an optional Starbucks card number and PIN in /dev to show a scratch-to-reveal card below
 the letter videos. Each value has its own scratch area. The reveal is a fun interaction, not
 security: anyone with the public letter can get both values.
@@ -67,6 +66,8 @@ Run `npm run export` to build a `dist` folder: the whole site as plain files, wi
 wording, Advent calendar, gift-card details, photos, videos, voice message, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
 Create > Drag and drop). To change things later, run `npm start`, edit at /dev, save, run
 `npm run export` again and re-upload. You can also edit `settings.json` in `dist` with a text editor.
+Audius search and streaming require the Node server, so attached Audius tracks will not play in a
+static export.
 
 ## Putting it online for free: Render + MongoDB Atlas
 
@@ -84,15 +85,12 @@ Render restarts). Set `MONGODB_URI` and the server saves to MongoDB instead of f
 Free Render sleeps after ~15 minutes of no visitors, so the first visit can take up to a minute.
 A free uptime pinger aimed at `/healthz` every 5 to 10 minutes keeps it awake.
 
-Spotify search requires an app created in the Spotify Developer Dashboard. Set its
-`SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` in the server environment; the project uses
-server-to-server search, so it does not need a visitor sign-in or redirect URL. Keep the
-credentials on the server; they are never sent to the browser. Add them to the host’s
-environment settings when deploying.
+Audius search and streaming use its public API and do not require Spotify credentials or an Audius
+API key. Only tracks that Audius marks as streamable appear in search. Previously saved Spotify
+embeds remain supported.
 
 Environment variables: `MONGODB_URI`, `MONGODB_DB` (default `christmas-room`), `DEV_USER`,
-`DEV_PASSWORD`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `PORT`, `DATA_DIR` (only used
-without MongoDB).
+`DEV_PASSWORD`, `PORT`, `DATA_DIR` (only used without MongoDB).
 
 ## Background video
 

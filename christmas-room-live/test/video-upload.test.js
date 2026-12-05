@@ -59,8 +59,6 @@ before(async () => {
       DATA_DIR: dataDirectory,
       DEV_PASSWORD: password,
       MONGODB_URI: "",
-      SPOTIFY_CLIENT_ID: "",
-      SPOTIFY_CLIENT_SECRET: "",
       PORT: String(port)
     },
     stdio: "ignore"
@@ -109,7 +107,10 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
 
   const appScriptResponse = await fetch(`${baseUrl}/app.js`);
   assert.equal(appScriptResponse.status, 200);
-  assert.match(await appScriptResponse.text(), /open\.spotify\.com\/embed\/track/);
+  const appScript = await appScriptResponse.text();
+  assert.match(appScript, /open\.spotify\.com\/embed\/track/);
+  assert.match(appScript, /api\/audius\/tracks\//);
+  assert.match(appScript, /player\.controls = true/);
 
   const letterStylesResponse = await fetch(`${baseUrl}/home.css`);
   assert.equal(letterStylesResponse.status, 200);
@@ -154,20 +155,24 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(initialSettings.adventStartDate, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(initialSettings.adventCalendar.length, 21);
   assert.equal(initialSettings.adventCalendar[0].spotifyTrack, null);
+  assert.equal(initialSettings.adventCalendar[0].audiusTrack, null);
   assert.deepEqual(initialSettings.letterVideos, [{ type: "tiktok", id: legacyTikTokId }]);
   assert.equal(initialSettings.tiktoks, undefined);
 
-  const unauthorizedSpotifySearch = await fetch(`${baseUrl}/api/spotify/search?q=holiday`);
-  assert.equal(unauthorizedSpotifySearch.status, 401);
-  const shortSpotifySearch = await fetch(`${baseUrl}/api/spotify/search?q=x`, {
+  const unauthorizedAudiusSearch = await fetch(`${baseUrl}/api/audius/search?q=holiday`);
+  assert.equal(unauthorizedAudiusSearch.status, 401);
+  const shortAudiusSearch = await fetch(`${baseUrl}/api/audius/search?q=x`, {
     headers: { Authorization: authorization }
   });
-  assert.equal(shortSpotifySearch.status, 400);
-  const unconfiguredSpotifySearch = await fetch(`${baseUrl}/api/spotify/search?q=holiday`, {
+  assert.equal(shortAudiusSearch.status, 400);
+  const longAudiusSearch = await fetch(`${baseUrl}/api/audius/search?q=${"x".repeat(121)}`, {
     headers: { Authorization: authorization }
   });
-  assert.equal(unconfiguredSpotifySearch.status, 503);
-  assert.match((await unconfiguredSpotifySearch.json()).error, /SPOTIFY_CLIENT_ID/);
+  assert.equal(longAudiusSearch.status, 400);
+  const invalidAudiusRange = await fetch(`${baseUrl}/api/audius/tracks/Jab72/stream`, {
+    headers: { Range: "items=0-1" }
+  });
+  assert.equal(invalidAudiusRange.status, 416);
 
   const mp4 = Buffer.alloc(32);
   mp4.writeUInt32BE(24, 0);
@@ -250,7 +255,14 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
     signatureName: "Maya",
     voiceMessageSrc: uploadedAudio.src,
     adventCalendar: initialSettings.adventCalendar.map((day, index) => {
-      if (index === 0) return { ...day, title: "A favorite memory", message: "You make every day brighter.", photoSrc: uploadedPhoto.src, videoSrc: "" };
+      if (index === 0) return {
+        ...day,
+        title: "A favorite memory",
+        message: "You make every day brighter.",
+        photoSrc: uploadedPhoto.src,
+        videoSrc: "",
+        audiusTrack: { id: "Jab72", title: "Winter Song", artist: "A Holiday Artist" }
+      };
       if (index === 1) return {
         ...day,
         videoSrc: uploaded.src,
@@ -283,6 +295,11 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(savedSettings.voiceMessageSrc, uploadedAudio.src);
   assert.equal(savedSettings.adventCalendar[0].title, "A favorite memory");
   assert.equal(savedSettings.adventCalendar[0].photoSrc, uploadedPhoto.src);
+  assert.deepEqual(savedSettings.adventCalendar[0].audiusTrack, {
+    id: "Jab72",
+    title: "Winter Song",
+    artist: "A Holiday Artist"
+  });
   assert.equal(savedSettings.adventCalendar[1].videoSrc, uploaded.src);
   assert.deepEqual(savedSettings.adventCalendar[1].spotifyTrack, {
     id: "4uLU6hMCjMI75M1A2tKUQC",
@@ -320,6 +337,21 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
     })
   });
   assert.equal(invalidSpotifyTrackResponse.status, 400);
+
+  const invalidAudiusTrackResponse = await fetch(`${baseUrl}/api/settings`, {
+    method: "POST",
+    headers: {
+      Authorization: authorization,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      ...savedSettings,
+      adventCalendar: savedSettings.adventCalendar.map((day, index) => index === 0
+        ? { ...day, audiusTrack: { id: "invalid_id", title: "Song", artist: "Artist" } }
+        : day)
+    })
+  });
+  assert.equal(invalidAudiusTrackResponse.status, 400);
 
   const invalidPinResponse = await fetch(`${baseUrl}/api/settings`, {
     method: "POST",

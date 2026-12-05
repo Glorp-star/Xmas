@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
+const { Readable } = require("node:stream");
 
 const port = Number(process.env.PORT) || 3000;
 const publicDirectory = __dirname;
@@ -44,6 +45,7 @@ const MAX_ADVENT_TITLE_LENGTH = 100;
 const MAX_ADVENT_MESSAGE_LENGTH = 1200;
 const MAX_LETTER_EXTRA_SPACE = 4000;
 const SPOTIFY_TRACK_ID = /^[A-Za-z0-9]{22}$/;
+const AUDIUS_TRACK_ID = /^[A-Za-z0-9]{1,32}$/;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_MEMORY_AUDIO_BYTES = 3 * 1024 * 1024;
@@ -100,7 +102,8 @@ function defaultAdventCalendar() {
     message: "",
     photoSrc: "",
     videoSrc: "",
-    spotifyTrack: null
+    spotifyTrack: null,
+    audiusTrack: null
   }));
 }
 
@@ -132,86 +135,47 @@ function defaultSettings() {
   };
 }
 
-class SpotifyServiceError extends Error {
+class AudiusServiceError extends Error {
   constructor(status, message) {
     super(message);
     this.status = status;
   }
 }
 
-let spotifyAccessToken = "";
-let spotifyAccessTokenExpiresAt = 0;
-
-async function getSpotifyAccessToken() {
-  const clientId = process.env.SPOTIFY_CLIENT_ID;
-  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
-  if (!clientId || !clientSecret) {
-    throw new SpotifyServiceError(
-      503,
-      "Spotify search isn't configured. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to the server environment."
-    );
-  }
-  if (spotifyAccessToken && Date.now() < spotifyAccessTokenExpiresAt - 30000) return spotifyAccessToken;
-
-  const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
-  const response = await fetch("https://accounts.spotify.com/api/token", {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: "grant_type=client_credentials",
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!response.ok) {
-    throw new SpotifyServiceError(
-      response.status === 401 || response.status === 400 ? 503 : 502,
-      response.status === 401 || response.status === 400
-        ? "Spotify rejected the app credentials. Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET."
-        : "Spotify couldn't authorize the search. Try again in a moment."
-    );
-  }
-
-  const token = await response.json();
-  const expiresIn = Number(token.expires_in);
-  if (typeof token.access_token !== "string" || !token.access_token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
-    throw new SpotifyServiceError(502, "Spotify returned an invalid authorization response.");
-  }
-  spotifyAccessToken = token.access_token;
-  spotifyAccessTokenExpiresAt = Date.now() + expiresIn * 1000;
-  return spotifyAccessToken;
+function cleanAudiusText(value, fallback = "") {
+  return typeof value === "string"
+    ? value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 200) || fallback
+    : fallback;
 }
 
-async function searchSpotifyTracks(query) {
-  const token = await getSpotifyAccessToken();
-  const url = new URL("https://api.spotify.com/v1/search");
-  url.searchParams.set("q", query);
-  url.searchParams.set("type", "track");
+async function searchAudiusTracks(query) {
+  const url = new URL("https://api.audius.co/v1/tracks/search");
+  url.searchParams.set("query", query);
   url.searchParams.set("limit", "8");
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(8000)
-  });
+  url.searchParams.set("sort_method", "popular");
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (response.status === 429) {
-    throw new SpotifyServiceError(503, "Spotify is limiting searches right now. Wait a moment and try again.");
+    throw new AudiusServiceError(503, "Audius is limiting searches right now. Wait a moment and try again.");
   }
   if (!response.ok) {
-    throw new SpotifyServiceError(502, "Spotify couldn't return search results. Try again in a moment.");
+    throw new AudiusServiceError(502, "Audius couldn't return search results. Try again in a moment.");
   }
 
   const result = await response.json();
-  const items = Array.isArray(result.tracks?.items) ? result.tracks.items : [];
+  const items = Array.isArray(result.data) ? result.data : [];
   return items
-    .filter(track => track && typeof track.id === "string" && SPOTIFY_TRACK_ID.test(track.id) &&
-      typeof track.name === "string" && Array.isArray(track.artists))
+    .filter(track => {
+      const id = typeof track?.id === "string"
+        ? track.id
+        : Number.isSafeInteger(track?.id) ? String(track.id) : "";
+      return AUDIUS_TRACK_ID.test(id) && track.is_streamable === true &&
+        track.is_available !== false && track.access?.stream !== false;
+    })
     .map(track => ({
-      id: track.id,
-      title: track.name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 200),
-      artist: track.artists
-        .map(artist => typeof artist?.name === "string" ? artist.name.replace(/[\u0000-\u001f\u007f]/g, "").trim() : "")
-        .filter(Boolean)
-        .join(", ")
-        .slice(0, 200) || "Unknown artist"
+      id: String(track.id),
+      title: cleanAudiusText(track.title),
+      artist: cleanAudiusText(track.user?.name || track.user?.handle, "Audius artist"),
+      duration: Number.isFinite(track.duration) && track.duration > 0 ? Math.round(track.duration) : 0
     }))
     .filter(track => track.title);
 }
@@ -633,7 +597,22 @@ function parseAdventCalendar(value, photos) {
       }
       spotifyTrack = { id: spotifyValue.id, title: spotifyTitle, artist: spotifyArtist };
     }
-    return { title: title.trim(), message: message.trim(), photoSrc, videoSrc, spotifyTrack };
+    const audiusValue = day.audiusTrack === undefined ? null : day.audiusTrack;
+    let audiusTrack = null;
+    if (audiusValue !== null) {
+      if (!audiusValue || typeof audiusValue !== "object" || Array.isArray(audiusValue) ||
+          typeof audiusValue.id !== "string" || !AUDIUS_TRACK_ID.test(audiusValue.id) ||
+          typeof audiusValue.title !== "string" || typeof audiusValue.artist !== "string") {
+        throw new SettingsValidationError(`The Audius song for Advent day ${index + 1} is not valid.`);
+      }
+      const audiusTitle = cleanAudiusText(audiusValue.title);
+      const audiusArtist = cleanAudiusText(audiusValue.artist);
+      if (!audiusTitle || !audiusArtist) {
+        throw new SettingsValidationError(`The Audius song for Advent day ${index + 1} is not valid.`);
+      }
+      audiusTrack = { id: audiusValue.id, title: audiusTitle, artist: audiusArtist };
+    }
+    return { title: title.trim(), message: message.trim(), photoSrc, videoSrc, spotifyTrack, audiusTrack };
   });
 }
 
@@ -652,6 +631,73 @@ function serveMusic(request, response, pathname) {
     return send(response, 404, "Not found.");
   }
   serveMediaFile(request, response, path.join(musicDirectory, name), "audio/mpeg");
+}
+
+async function serveAudiusTrackStream(request, response, trackId) {
+  const range = request.headers.range;
+  if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) {
+    response.writeHead(416, { ...SECURITY_HEADERS, "Content-Range": "bytes */*" });
+    response.end();
+    return;
+  }
+
+  const url = new URL(`https://api.audius.co/v1/tracks/${encodeURIComponent(trackId)}/stream`);
+  url.searchParams.set("skip_play_count", "true");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  let upstream;
+  try {
+    const headers = range ? { Range: range } : {};
+    upstream = await fetch(url, { method: request.method, headers, signal: controller.signal });
+  } catch (error) {
+    console.error("Could not connect to Audius playback:", error.message);
+    send(response, 502, "Audius playback is temporarily unavailable.");
+    return;
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (!upstream.ok) {
+    if (upstream.body) await upstream.body.cancel();
+    const status = upstream.status === 404 ? 404 : upstream.status === 403 ? 403 : 502;
+    send(response, status, status === 404 || status === 403
+      ? "This Audius track is not available to stream."
+      : "Audius playback is temporarily unavailable.");
+    return;
+  }
+
+  const headers = {
+    ...SECURITY_HEADERS,
+    "Content-Type": upstream.headers.get("content-type") || "audio/mpeg",
+    "Accept-Ranges": upstream.headers.get("accept-ranges") || "bytes",
+    "Cache-Control": "no-store"
+  };
+  for (const name of ["content-length", "content-range"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers[name] = value;
+  }
+  response.writeHead(upstream.status, headers);
+  if (request.method === "HEAD") {
+    response.end();
+    return;
+  }
+  if (!upstream.body) {
+    response.end();
+    return;
+  }
+
+  const stream = Readable.fromWeb(upstream.body);
+  response.on("close", () => {
+    if (!response.writableEnded) {
+      controller.abort();
+      stream.destroy();
+    }
+  });
+  stream.on("error", error => {
+    console.error("Audius audio stream failed:", error.message);
+    if (!response.destroyed) response.destroy();
+  });
+  stream.pipe(response);
 }
 
 async function removeUnusedPhotos(settings) {
@@ -977,21 +1023,27 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
-  if (pathname === "/api/spotify/search" && request.method === "GET") {
+  const audiusStreamMatch = pathname.match(/^\/api\/audius\/tracks\/([A-Za-z0-9]{1,32})\/stream$/);
+  if (audiusStreamMatch && (request.method === "GET" || request.method === "HEAD")) {
+    await serveAudiusTrackStream(request, response, audiusStreamMatch[1]);
+    return;
+  }
+
+  if (pathname === "/api/audius/search" && request.method === "GET") {
     if (!protectAdmin(request, response)) return;
     const query = new URL(request.url, "http://localhost").searchParams.get("q")?.trim() || "";
     if (query.length < 2 || query.length > 120) {
-      sendJson(response, 400, { error: "Enter between 2 and 120 characters to search Spotify." });
+      sendJson(response, 400, { error: "Enter between 2 and 120 characters to search Audius." });
       return;
     }
     try {
-      sendJson(response, 200, { tracks: await searchSpotifyTracks(query) });
+      sendJson(response, 200, { tracks: await searchAudiusTracks(query) });
     } catch (error) {
-      console.error("Spotify search failed:", error);
+      console.error("Audius search failed:", error);
       sendJson(
         response,
-        error instanceof SpotifyServiceError ? error.status : 502,
-        { error: error instanceof SpotifyServiceError ? error.message : "Spotify couldn't be reached. Try again in a moment." }
+        error instanceof AudiusServiceError ? error.status : 502,
+        { error: error instanceof AudiusServiceError ? error.message : "Audius couldn't be reached. Try again in a moment." }
       );
     }
     return;

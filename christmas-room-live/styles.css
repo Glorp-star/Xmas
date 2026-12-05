@@ -692,16 +692,17 @@ body.is-christmas .photo-layer { display: none; }
 .advent-admin-day .field textarea { min-height: 78px; }
 .advent-admin-day .advent-upload { margin: 12px 8px 0 0; }
 .advent-admin-day .field-hint { overflow-wrap: anywhere; }
-.spotify-search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-.spotify-search-controls .ghost-button, .spotify-track-result .ghost-button, .advent-selected-track .ghost-button { min-height: 40px; padding: 0 12px; font-size: 12px; }
-.spotify-search-results { display: grid; gap: 8px; margin-top: 8px; }
-.spotify-track-result, .advent-selected-track { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(220, 244, 241, .14); border-radius: 10px; background: rgba(3, 17, 29, .3); }
-.spotify-track-labels { display: grid; min-width: 0; gap: 3px; }
-.spotify-track-labels strong { color: var(--snow); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
-.spotify-track-labels > span { color: var(--mist); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
-.spotify-search-status { margin: 8px 0 0; }
-.spotify-search-status.is-error { color: #ffd2bd; }
+.audius-search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.audius-search-controls .ghost-button, .audius-track-result .ghost-button, .advent-selected-track .ghost-button { min-height: 40px; padding: 0 12px; font-size: 12px; }
+.audius-search-results { display: grid; gap: 8px; margin-top: 8px; }
+.audius-track-result, .advent-selected-track { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(220, 244, 241, .14); border-radius: 10px; background: rgba(3, 17, 29, .3); }
+.audius-track-labels { display: grid; min-width: 0; gap: 3px; }
+.audius-track-labels strong { color: var(--snow); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.audius-track-labels > span { color: var(--mist); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.audius-search-status { margin: 8px 0 0; }
+.audius-search-status.is-error { color: #ffd2bd; }
 .advent-surprise-media iframe, .pv-advent-reveal iframe { display: block; width: min(100%, 420px); height: 152px; margin: 16px auto 0; border: 0; border-radius: 12px; background: #102b38; }
+.advent-surprise-media audio, .pv-advent-reveal audio { display: block; width: min(100%, 420px); margin: 16px auto 0; }
 .pv-advent-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 18px; }
 .pv-advent-door { min-height: 40px; border: 1px solid rgba(239, 201, 121, .48); border-radius: 9px; background: linear-gradient(145deg, #8e3037, #55212b); color: #fff5d8; font: inherit; font-family: var(--display); font-size: 21px; cursor: pointer; }
 .pv-advent-door:nth-child(3n + 2) { background: linear-gradient(145deg, #356c50, #1d463d); }
@@ -714,7 +715,7 @@ body.is-christmas .photo-layer { display: none; }
 @media (max-width: 480px) {
   .advent-admin-day { padding: 12px; }
   .advent-admin-day .advent-upload { margin-right: 4px; padding: 0 14px; }
-  .spotify-track-result, .advent-selected-track { align-items: flex-start; flex-direction: column; }
-  .spotify-search-controls { grid-template-columns: minmax(0, 1fr); }
-  .spotify-search-controls .ghost-button { justify-self: start; }
+  .audius-track-result, .advent-selected-track { align-items: flex-start; flex-direction: column; }
+  .audius-search-controls { grid-template-columns: minmax(0, 1fr); }
+  .audius-search-controls .ghost-button { justify-self: start; }
 }
