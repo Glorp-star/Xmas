@@ -94,8 +94,13 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="advent-surprise-home"/);
   assert.match(indexHtml, /src="\/gift-card\.js"/);
   assert.match(indexHtml, /src="\/memory-ornament\.js"/);
+  assert.match(indexHtml, /src="\/audio-player\.js"/);
   assert.doesNotMatch(indexHtml, /id="share-button"/);
   assert.doesNotMatch(indexHtml, /id="music-player"|id="music-reopen"/);
+
+  const devPageResponse = await fetch(`${baseUrl}/dev`, { headers: { Authorization: authorization } });
+  assert.equal(devPageResponse.status, 200);
+  assert.match(await devPageResponse.text(), /src="\/audio-player\.js"/);
 
   const playerScriptResponse = await fetch(`${baseUrl}/letter-video-player.js`);
   assert.equal(playerScriptResponse.status, 200);
@@ -105,13 +110,24 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(playerScript, /bestPoster = canvas\.toDataURL/);
   assert.match(playerScript, /averageBrightness >= 20 && visibleRatio >= 0\.08/);
 
+  const audioPlayerScriptResponse = await fetch(`${baseUrl}/audio-player.js`);
+  assert.equal(audioPlayerScriptResponse.status, 200);
+  assert.match(audioPlayerScriptResponse.headers.get("content-type"), /javascript/);
+  const audioPlayerScript = await audioPlayerScriptResponse.text();
+  assert.match(audioPlayerScript, /createCustomAudioPlayer/);
+  assert.match(audioPlayerScript, /Seek in \$\{title\}/);
+
   const appScriptResponse = await fetch(`${baseUrl}/app.js`);
   assert.equal(appScriptResponse.status, 200);
   const appScript = await appScriptResponse.text();
   assert.match(appScript, /open\.spotify\.com\/embed\/track/);
   assert.match(appScript, /advent-audio/);
-  assert.match(appScript, /player\.controls = true/);
+  assert.match(appScript, /createCustomAudioPlayer/);
   assert.doesNotMatch(appScript, /audius/i);
+
+  const devScriptResponse = await fetch(`${baseUrl}/dev.js`);
+  assert.equal(devScriptResponse.status, 200);
+  assert.match(await devScriptResponse.text(), /createCustomAudioPlayer/);
 
   const letterStylesResponse = await fetch(`${baseUrl}/home.css`);
   assert.equal(letterStylesResponse.status, 200);
@@ -422,7 +438,7 @@ test("static export includes referenced uploaded MP4s", () => {
     for (const file of ["server.js", "export.js"]) {
       fs.copyFileSync(path.join(__dirname, "..", file), path.join(exportDirectory, file));
     }
-    for (const file of ["index.html", "styles.css", "home.css", "gift-card.js", "memory-ornament.js", "letter-video-player.js", "app.js"]) {
+    for (const file of ["index.html", "styles.css", "home.css", "gift-card.js", "memory-ornament.js", "letter-video-player.js", "audio-player.js", "app.js"]) {
       fs.writeFileSync(path.join(exportDirectory, file), "");
     }
     for (const file of ["bg.mp4", "poster.jpg", "starbucks-gift-card.webp"]) {
@@ -444,6 +460,7 @@ test("static export includes referenced uploaded MP4s", () => {
       fs.readFileSync(path.join(exportDirectory, "dist", "videos", videoName)),
       videoBytes
     );
+    assert.ok(fs.existsSync(path.join(exportDirectory, "dist", "audio-player.js")));
     assert.equal(
       fs.readFileSync(path.join(exportDirectory, "dist", "videos", adventVideoName), "utf8"),
       "advent video bytes"

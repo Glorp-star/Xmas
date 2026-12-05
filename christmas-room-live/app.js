@@ -693,10 +693,8 @@ function showAdventSurprise(index) {
     label.textContent = track?.name || "Advent song";
     const player = document.createElement("audio");
     player.src = entry.audioSrc;
-    player.controls = true;
     player.preload = "none";
-    player.setAttribute("aria-label", `Play ${label.textContent}`);
-    advent.surpriseMedia.append(label, player);
+    advent.surpriseMedia.append(label, window.createCustomAudioPlayer(player, label.textContent));
   } else if (entry.spotifyTrack?.id && /^[A-Za-z0-9]{22}$/.test(entry.spotifyTrack.id)) {
     const player = document.createElement("iframe");
     player.src = `https://open.spotify.com/embed/track/${entry.spotifyTrack.id}?utm_source=generator`;

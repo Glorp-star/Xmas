@@ -888,6 +888,7 @@ body.is-advent-open { overflow: hidden; }
 .advent-surprise h2 { margin: 0 40px 12px 0; color: #8d343a; font-family: var(--display); font-size: clamp(30px, 7vw, 42px); font-weight: 400; line-height: 1.05; }
 .advent-surprise-message { margin: 0; color: #4a2c25; font-family: "Allura", cursive; font-size: clamp(23px, 5vw, 30px); line-height: 1.35; white-space: pre-wrap; }
 .advent-surprise-media { margin-top: 20px; }
+.advent-surprise .advent-audio-name { color: #4a2c25; }
 .advent-surprise-media img, .advent-surprise-media video { display: block; width: min(100%, 420px); max-height: 52dvh; margin: 0 auto; border-radius: 12px; object-fit: contain; background: #102b38; }
 @keyframes advent-surprise-open { from { opacity: 0; transform: translate(-50%, -46%) scale(.91); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @media (max-width: 700px) {

@@ -484,10 +484,8 @@ function renderPreview() {
           reveal.append(el("p", track?.name || "Advent song", "advent-audio-name"));
           const player = document.createElement("audio");
           player.src = day.audioSrc;
-          player.controls = true;
           player.preload = "none";
-          player.setAttribute("aria-label", `Play ${track?.name || "Advent song"}`);
-          reveal.append(player);
+          reveal.append(window.createCustomAudioPlayer(player, track?.name || "Advent song"));
         } else if (day.spotifyTrack?.id && /^[A-Za-z0-9]{22}$/.test(day.spotifyTrack.id)) {
           const player = document.createElement("iframe");
           player.src = `https://open.spotify.com/embed/track/${day.spotifyTrack.id}?utm_source=generator`;
