@@ -39,9 +39,10 @@ During the final seven days, Santa’s sleigh travels from the North Pole to you
 arrives, the envelope lands and opens to reveal the letter.
 The countdown also has a side-mounted Advent button. Open it for a full-screen calendar with
 21 date-numbered doors; one unlocks each day in the visitor’s local time zone. Set the first day
-in `/dev`, then add a note, photo, MP4, or Audius song to each door. Use **Search Audius** in a
-door’s settings to find a track; streamable songs play on the site. The default calendar runs from
-December 4 through Christmas Eve.
+in `/dev`, then add a note, photo, MP4, or song to each door. Upload up to 21 MP3, M4A, WAV, Ogg,
+or WebM audio files in the Advent music library, then choose a track for each door; the original
+file names appear in the selectors. Audio files can be up to 25 MB each. The default calendar runs
+from December 4 through Christmas Eve.
 Add an optional Starbucks card number and PIN in /dev to show a scratch-to-reveal card below
 the letter videos. Each value has its own scratch area. The reveal is a fun interaction, not
 security: anyone with the public letter can get both values.
@@ -63,11 +64,9 @@ autoplay, it shows a single button to start the song.
 ## Free hosting (static copy)
 
 Run `npm run export` to build a `dist` folder: the whole site as plain files, with your saved
-wording, Advent calendar, gift-card details, photos, videos, voice message, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
+wording, Advent calendar, gift-card details, photos, videos, Advent music, voice message, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
 Create > Drag and drop). To change things later, run `npm start`, edit at /dev, save, run
 `npm run export` again and re-upload. You can also edit `settings.json` in `dist` with a text editor.
-Audius search and streaming require the Node server, so attached Audius tracks will not play in a
-static export.
 
 ## Putting it online for free: Render + MongoDB Atlas
 
@@ -85,9 +84,9 @@ Render restarts). Set `MONGODB_URI` and the server saves to MongoDB instead of f
 Free Render sleeps after ~15 minutes of no visitors, so the first visit can take up to a minute.
 A free uptime pinger aimed at `/healthz` every 5 to 10 minutes keeps it awake.
 
-Audius search and streaming use its public API and do not require Spotify credentials or an Audius
-API key. Only tracks that Audius marks as streamable appear in search. Previously saved Spotify
-embeds remain supported.
+Advent music is uploaded to your server and plays with the browser’s native audio controls. No
+third-party music account or API credentials are required. Previously saved Spotify embeds remain
+supported.
 
 Environment variables: `MONGODB_URI`, `MONGODB_DB` (default `christmas-room`), `DEV_USER`,
 `DEV_PASSWORD`, `PORT`, `DATA_DIR` (only used without MongoDB).

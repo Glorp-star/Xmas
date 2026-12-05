@@ -610,6 +610,7 @@ const advent = {
   surpriseMedia: $("#advent-surprise-media"),
   doors: [],
   startDate: "",
+  tracks: [],
   days: []
 };
 
@@ -685,13 +686,17 @@ function showAdventSurprise(index) {
     video.setAttribute("aria-label", entry.title || "Today's Advent calendar video");
     advent.surpriseMedia.append(video);
   }
-  if (entry.audiusTrack?.id && /^[A-Za-z0-9]{1,32}$/.test(entry.audiusTrack.id)) {
+  if (entry.audioSrc && /^\/advent-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(entry.audioSrc)) {
+    const track = advent.tracks.find(item => item.src === entry.audioSrc);
+    const label = document.createElement("p");
+    label.className = "advent-audio-name";
+    label.textContent = track?.name || "Advent song";
     const player = document.createElement("audio");
-    player.src = `/api/audius/tracks/${encodeURIComponent(entry.audiusTrack.id)}/stream`;
+    player.src = entry.audioSrc;
     player.controls = true;
     player.preload = "none";
-    player.setAttribute("aria-label", `Play ${entry.audiusTrack.title}`);
-    advent.surpriseMedia.append(player);
+    player.setAttribute("aria-label", `Play ${label.textContent}`);
+    advent.surpriseMedia.append(label, player);
   } else if (entry.spotifyTrack?.id && /^[A-Za-z0-9]{22}$/.test(entry.spotifyTrack.id)) {
     const player = document.createElement("iframe");
     player.src = `https://open.spotify.com/embed/track/${entry.spotifyTrack.id}?utm_source=generator`;
@@ -712,6 +717,12 @@ function renderAdventCalendar(settings) {
   advent.startDate = addCalendarDays(settings.adventStartDate, 0)
     ? settings.adventStartDate
     : fallbackStart;
+  advent.tracks = Array.isArray(settings.adventTracks)
+    ? settings.adventTracks.filter(track =>
+      track && typeof track.src === "string" &&
+      /^\/advent-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(track.src) &&
+      typeof track.name === "string")
+    : [];
   advent.days = Array.from({ length: 21 }, (_, index) => {
     const value = Array.isArray(settings.adventCalendar) ? settings.adventCalendar[index] : null;
     return {
@@ -719,15 +730,14 @@ function renderAdventCalendar(settings) {
       message: typeof value?.message === "string" ? value.message : "",
       photoSrc: typeof value?.photoSrc === "string" ? value.photoSrc : "",
       videoSrc: typeof value?.videoSrc === "string" ? value.videoSrc : "",
+      audioSrc: typeof value?.audioSrc === "string" &&
+        /^\/advent-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(value.audioSrc)
+        ? value.audioSrc
+        : "",
       spotifyTrack: value?.spotifyTrack &&
         typeof value.spotifyTrack.id === "string" && /^[A-Za-z0-9]{22}$/.test(value.spotifyTrack.id) &&
         typeof value.spotifyTrack.title === "string" && typeof value.spotifyTrack.artist === "string"
         ? value.spotifyTrack
-        : null,
-      audiusTrack: value?.audiusTrack &&
-        typeof value.audiusTrack.id === "string" && /^[A-Za-z0-9]{1,32}$/.test(value.audiusTrack.id) &&
-        typeof value.audiusTrack.title === "string" && typeof value.audiusTrack.artist === "string"
-        ? value.audiusTrack
         : null
     };
   });

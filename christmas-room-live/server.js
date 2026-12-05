@@ -2,7 +2,6 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
-const { Readable } = require("node:stream");
 
 const port = Number(process.env.PORT) || 3000;
 const publicDirectory = __dirname;
@@ -45,14 +44,16 @@ const MAX_ADVENT_TITLE_LENGTH = 100;
 const MAX_ADVENT_MESSAGE_LENGTH = 1200;
 const MAX_LETTER_EXTRA_SPACE = 4000;
 const SPOTIFY_TRACK_ID = /^[A-Za-z0-9]{22}$/;
-const AUDIUS_TRACK_ID = /^[A-Za-z0-9]{1,32}$/;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_MEMORY_AUDIO_BYTES = 3 * 1024 * 1024;
+const MAX_ADVENT_AUDIO_BYTES = 25 * 1024 * 1024;
+const MAX_ADVENT_AUDIO_TRACKS = 21;
 const PHOTO_NAME = /^[a-f0-9]{16}\.(jpg|png|webp|gif)$/;
 const PHOTO_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
 const VIDEO_NAME = /^[a-f0-9]{16}\.mp4$/;
 const MEMORY_AUDIO_NAME = /^[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/;
+const ADVENT_AUDIO_NAME = MEMORY_AUDIO_NAME;
 const MEMORY_AUDIO_TYPES = { webm: "audio/webm", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4" };
 
 const SECURITY_HEADERS = {
@@ -102,8 +103,8 @@ function defaultAdventCalendar() {
     message: "",
     photoSrc: "",
     videoSrc: "",
+    audioSrc: "",
     spotifyTrack: null,
-    audiusTrack: null
   }));
 }
 
@@ -113,6 +114,7 @@ function defaultSettings() {
     targetDate,
     targetTime: "00:00",
     adventStartDate: addDays(targetDate, -ADVENT_DAYS),
+    adventTracks: [],
     adventCalendar: defaultAdventCalendar(),
     countdownTitle: "The night is getting brighter.",
     countdownNote: "A little holiday magic is on its way.",
@@ -135,49 +137,21 @@ function defaultSettings() {
   };
 }
 
-class AudiusServiceError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
+function displayFileName(value, fallback) {
+  if (typeof value !== "string") return fallback;
+  const name = value.replace(/\\/g, "/").split("/").pop()
+    .replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120);
+  return name || fallback;
 }
 
-function cleanAudiusText(value, fallback = "") {
-  return typeof value === "string"
-    ? value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 200) || fallback
-    : fallback;
-}
-
-async function searchAudiusTracks(query) {
-  const url = new URL("https://api.audius.co/v1/tracks/search");
-  url.searchParams.set("query", query);
-  url.searchParams.set("limit", "8");
-  url.searchParams.set("sort_method", "popular");
-  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (response.status === 429) {
-    throw new AudiusServiceError(503, "Audius is limiting searches right now. Wait a moment and try again.");
+function uploadedFileName(request, fallback) {
+  const encodedName = request.headers["x-original-filename"];
+  if (typeof encodedName !== "string" || encodedName.length > 1500) return fallback;
+  try {
+    return displayFileName(decodeURIComponent(encodedName), fallback);
+  } catch {
+    throw new SettingsValidationError("The uploaded file name is not valid.");
   }
-  if (!response.ok) {
-    throw new AudiusServiceError(502, "Audius couldn't return search results. Try again in a moment.");
-  }
-
-  const result = await response.json();
-  const items = Array.isArray(result.data) ? result.data : [];
-  return items
-    .filter(track => {
-      const id = typeof track?.id === "string"
-        ? track.id
-        : Number.isSafeInteger(track?.id) ? String(track.id) : "";
-      return AUDIUS_TRACK_ID.test(id) && track.is_streamable === true &&
-        track.is_available !== false && track.access?.stream !== false;
-    })
-    .map(track => ({
-      id: String(track.id),
-      title: cleanAudiusText(track.title),
-      artist: cleanAudiusText(track.user?.name || track.user?.handle, "Audius artist"),
-      duration: Number.isFinite(track.duration) && track.duration > 0 ? Math.round(track.duration) : 0
-    }))
-    .filter(track => track.title);
 }
 
 /* ---------- storage: MongoDB when MONGODB_URI is set, otherwise files in ./data ---------- */
@@ -472,7 +446,8 @@ function parseSettings(body) {
   }
 
   settings.photos = parsePhotos(input.photos);
-  settings.adventCalendar = parseAdventCalendar(input.adventCalendar, settings.photos);
+  settings.adventTracks = parseAdventTracks(input.adventTracks);
+  settings.adventCalendar = parseAdventCalendar(input.adventCalendar, settings.photos, settings.adventTracks);
   const memoryPhotoSrc = input.memoryPhotoSrc === undefined ? "" : input.memoryPhotoSrc;
   if (typeof memoryPhotoSrc !== "string" || (memoryPhotoSrc && (
     !/^\/photos\/[a-f0-9]{16}\.(jpg|png|webp|gif)$/.test(memoryPhotoSrc) ||
@@ -544,6 +519,7 @@ function parsePhotos(value) {
     if (!PHOTO_NAME.test(name)) throw new SettingsValidationError("One of the photos is not valid.");
     return {
       src: `/photos/${name}`,
+      name: displayFileName(photo.name, "Previously uploaded photo"),
       page: photo.page === "letter" || photo.page === "advent" ? photo.page : "countdown",
       x: clamp(Number(photo.x), 0, 100, 50),
       y: clamp(Number(photo.y), 0, 100, 50),
@@ -553,13 +529,35 @@ function parsePhotos(value) {
   });
 }
 
-function parseAdventCalendar(value, photos) {
+function parseAdventTracks(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_ADVENT_AUDIO_TRACKS) {
+    throw new SettingsValidationError(`You can upload up to ${MAX_ADVENT_AUDIO_TRACKS} Advent music files.`);
+  }
+  const seen = new Set();
+  return value.map(track => {
+    const name = typeof track?.src === "string" && track.src.startsWith("/advent-audio/")
+      ? track.src.slice("/advent-audio/".length)
+      : "";
+    if (!ADVENT_AUDIO_NAME.test(name) || seen.has(name)) {
+      throw new SettingsValidationError("One of the Advent music files is not valid.");
+    }
+    seen.add(name);
+    return {
+      src: `/advent-audio/${name}`,
+      name: displayFileName(track.name, "Uploaded audio")
+    };
+  });
+}
+
+function parseAdventCalendar(value, photos, tracks) {
   if (value === undefined) value = defaultAdventCalendar();
   if (!Array.isArray(value) || value.length !== ADVENT_DAYS) {
     throw new SettingsValidationError(`The Advent calendar must have exactly ${ADVENT_DAYS} days.`);
   }
 
   const availablePhotos = new Set(photos.map(photo => photo.src));
+  const availableTracks = new Set(tracks.map(track => track.src));
   return value.map((day, index) => {
     if (!day || typeof day !== "object" || Array.isArray(day)) {
       throw new SettingsValidationError(`Advent day ${index + 1} is not valid.`);
@@ -569,6 +567,7 @@ function parseAdventCalendar(value, photos) {
     const message = day.message === undefined ? "" : day.message;
     const photoSrc = day.photoSrc === undefined ? "" : day.photoSrc;
     const videoSrc = day.videoSrc === undefined ? "" : day.videoSrc;
+    const audioSrc = day.audioSrc === undefined ? "" : day.audioSrc;
     if (typeof title !== "string" || title.length > MAX_ADVENT_TITLE_LENGTH ||
         typeof message !== "string" || message.length > MAX_ADVENT_MESSAGE_LENGTH) {
       throw new SettingsValidationError(`Advent day ${index + 1} has text that is too long.`);
@@ -578,6 +577,9 @@ function parseAdventCalendar(value, photos) {
     }
     if (typeof videoSrc !== "string" || (videoSrc && !/^\/videos\/[a-f0-9]{16}\.mp4$/.test(videoSrc))) {
       throw new SettingsValidationError(`Choose an uploaded MP4 for Advent day ${index + 1}.`);
+    }
+    if (typeof audioSrc !== "string" || (audioSrc && !availableTracks.has(audioSrc))) {
+      throw new SettingsValidationError(`Choose an uploaded music file for Advent day ${index + 1}.`);
     }
     if (photoSrc && videoSrc) {
       throw new SettingsValidationError(`Advent day ${index + 1} can have a photo or a video, not both.`);
@@ -597,22 +599,7 @@ function parseAdventCalendar(value, photos) {
       }
       spotifyTrack = { id: spotifyValue.id, title: spotifyTitle, artist: spotifyArtist };
     }
-    const audiusValue = day.audiusTrack === undefined ? null : day.audiusTrack;
-    let audiusTrack = null;
-    if (audiusValue !== null) {
-      if (!audiusValue || typeof audiusValue !== "object" || Array.isArray(audiusValue) ||
-          typeof audiusValue.id !== "string" || !AUDIUS_TRACK_ID.test(audiusValue.id) ||
-          typeof audiusValue.title !== "string" || typeof audiusValue.artist !== "string") {
-        throw new SettingsValidationError(`The Audius song for Advent day ${index + 1} is not valid.`);
-      }
-      const audiusTitle = cleanAudiusText(audiusValue.title);
-      const audiusArtist = cleanAudiusText(audiusValue.artist);
-      if (!audiusTitle || !audiusArtist) {
-        throw new SettingsValidationError(`The Audius song for Advent day ${index + 1} is not valid.`);
-      }
-      audiusTrack = { id: audiusValue.id, title: audiusTitle, artist: audiusArtist };
-    }
-    return { title: title.trim(), message: message.trim(), photoSrc, videoSrc, spotifyTrack, audiusTrack };
+    return { title: title.trim(), message: message.trim(), photoSrc, videoSrc, audioSrc, spotifyTrack };
   });
 }
 
@@ -631,73 +618,6 @@ function serveMusic(request, response, pathname) {
     return send(response, 404, "Not found.");
   }
   serveMediaFile(request, response, path.join(musicDirectory, name), "audio/mpeg");
-}
-
-async function serveAudiusTrackStream(request, response, trackId) {
-  const range = request.headers.range;
-  if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) {
-    response.writeHead(416, { ...SECURITY_HEADERS, "Content-Range": "bytes */*" });
-    response.end();
-    return;
-  }
-
-  const url = new URL(`https://api.audius.co/v1/tracks/${encodeURIComponent(trackId)}/stream`);
-  url.searchParams.set("skip_play_count", "true");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
-  let upstream;
-  try {
-    const headers = range ? { Range: range } : {};
-    upstream = await fetch(url, { method: request.method, headers, signal: controller.signal });
-  } catch (error) {
-    console.error("Could not connect to Audius playback:", error.message);
-    send(response, 502, "Audius playback is temporarily unavailable.");
-    return;
-  } finally {
-    clearTimeout(timeout);
-  }
-
-  if (!upstream.ok) {
-    if (upstream.body) await upstream.body.cancel();
-    const status = upstream.status === 404 ? 404 : upstream.status === 403 ? 403 : 502;
-    send(response, status, status === 404 || status === 403
-      ? "This Audius track is not available to stream."
-      : "Audius playback is temporarily unavailable.");
-    return;
-  }
-
-  const headers = {
-    ...SECURITY_HEADERS,
-    "Content-Type": upstream.headers.get("content-type") || "audio/mpeg",
-    "Accept-Ranges": upstream.headers.get("accept-ranges") || "bytes",
-    "Cache-Control": "no-store"
-  };
-  for (const name of ["content-length", "content-range"]) {
-    const value = upstream.headers.get(name);
-    if (value) headers[name] = value;
-  }
-  response.writeHead(upstream.status, headers);
-  if (request.method === "HEAD") {
-    response.end();
-    return;
-  }
-  if (!upstream.body) {
-    response.end();
-    return;
-  }
-
-  const stream = Readable.fromWeb(upstream.body);
-  response.on("close", () => {
-    if (!response.writableEnded) {
-      controller.abort();
-      stream.destroy();
-    }
-  });
-  stream.on("error", error => {
-    console.error("Audius audio stream failed:", error.message);
-    if (!response.destroyed) response.destroy();
-  });
-  stream.pipe(response);
 }
 
 async function removeUnusedPhotos(settings) {
@@ -721,9 +641,13 @@ async function removeUnusedPhotos(settings) {
 }
 
 async function removeUnusedMemoryAudio(settings) {
-  const used = settings.voiceMessageSrc
-    ? new Set([settings.voiceMessageSrc.slice("/memory-audio/".length)])
-    : new Set();
+  const used = new Set();
+  if (settings.voiceMessageSrc) used.add(settings.voiceMessageSrc.slice("/memory-audio/".length));
+  for (const track of settings.adventTracks || []) {
+    if (typeof track?.src === "string" && track.src.startsWith("/advent-audio/")) {
+      used.add(path.basename(track.src));
+    }
+  }
   const cutoff = Date.now() - 60 * 60 * 1000;
   if (mongoUri) {
     const db = await getDb();
@@ -907,6 +831,36 @@ function parseVideoRange(value, size) {
   return { start, end };
 }
 
+async function serveAdventAudio(request, response, name) {
+  const content = await loadMemoryAudio(name);
+  if (!content) return send(response, 404, "Not found.");
+
+  const requestedRange = request.headers.range;
+  const range = requestedRange ? parseVideoRange(requestedRange, content.length) : null;
+  if (requestedRange && !range) {
+    response.writeHead(416, {
+      ...SECURITY_HEADERS,
+      "Accept-Ranges": "bytes",
+      "Content-Range": `bytes */${content.length}`
+    });
+    response.end();
+    return;
+  }
+
+  const start = range ? range.start : 0;
+  const end = range ? range.end : content.length - 1;
+  const headers = {
+    ...SECURITY_HEADERS,
+    "Content-Type": MEMORY_AUDIO_TYPES[name.split(".")[1]],
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Content-Length": end - start + 1
+  };
+  if (range) headers["Content-Range"] = `bytes ${start}-${end}/${content.length}`;
+  response.writeHead(range ? 206 : 200, headers);
+  response.end(request.method === "HEAD" ? "" : content.subarray(start, end + 1));
+}
+
 async function serveUploadedVideo(request, response, name) {
   let size;
   let openStream;
@@ -1023,32 +977,6 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
-  const audiusStreamMatch = pathname.match(/^\/api\/audius\/tracks\/([A-Za-z0-9]{1,32})\/stream$/);
-  if (audiusStreamMatch && (request.method === "GET" || request.method === "HEAD")) {
-    await serveAudiusTrackStream(request, response, audiusStreamMatch[1]);
-    return;
-  }
-
-  if (pathname === "/api/audius/search" && request.method === "GET") {
-    if (!protectAdmin(request, response)) return;
-    const query = new URL(request.url, "http://localhost").searchParams.get("q")?.trim() || "";
-    if (query.length < 2 || query.length > 120) {
-      sendJson(response, 400, { error: "Enter between 2 and 120 characters to search Audius." });
-      return;
-    }
-    try {
-      sendJson(response, 200, { tracks: await searchAudiusTracks(query) });
-    } catch (error) {
-      console.error("Audius search failed:", error);
-      sendJson(
-        response,
-        error instanceof AudiusServiceError ? error.status : 502,
-        { error: error instanceof AudiusServiceError ? error.message : "Audius couldn't be reached. Try again in a moment." }
-      );
-    }
-    return;
-  }
-
   if (pathname === "/api/settings/defaults" && request.method === "GET") {
     sendJson(response, 200, defaultSettings());
     return;
@@ -1094,8 +1022,9 @@ const server = http.createServer(async (request, response) => {
       const type = sniffImage(buffer);
       if (!type) throw new SettingsValidationError("Please choose a JPG, PNG, WebP or GIF picture.");
       const name = `${crypto.randomBytes(8).toString("hex")}.${type}`;
+      const displayName = uploadedFileName(request, "Uploaded photo");
       await savePhoto(name, type, buffer);
-      sendJson(response, 200, { src: `/photos/${name}` });
+      sendJson(response, 200, { src: `/photos/${name}`, name: displayName });
     } catch (error) {
       const isClientError = error instanceof SettingsValidationError;
       if (!isClientError) console.error("Could not save photo:", error);
@@ -1133,6 +1062,27 @@ const server = http.createServer(async (request, response) => {
       const isClientError = error instanceof SettingsValidationError;
       if (!isClientError) console.error("Could not save voice message:", error);
       send(response, isClientError ? 400 : 500, isClientError ? error.message : "Could not save the voice message.");
+    }
+    return;
+  }
+
+  if (pathname === "/api/advent-audio" && request.method === "POST") {
+    if (!protectAdmin(request, response)) return;
+    try {
+      const buffer = await readBinaryBody(request, MAX_ADVENT_AUDIO_BYTES, "That music file is too big (25 MB max).");
+      const type = sniffMemoryAudio(buffer);
+      const displayName = uploadedFileName(request, "Uploaded audio");
+      const extension = path.extname(displayName).slice(1).toLowerCase();
+      if (!type || type !== extension || !MEMORY_AUDIO_TYPES[type]) {
+        throw new SettingsValidationError("Please choose a supported audio file with its correct file extension.");
+      }
+      const name = `${crypto.randomBytes(8).toString("hex")}.${type}`;
+      await saveMemoryAudio(name, type, buffer);
+      sendJson(response, 200, { src: `/advent-audio/${name}`, name: displayName });
+    } catch (error) {
+      const isClientError = error instanceof SettingsValidationError;
+      if (!isClientError) console.error("Could not save Advent music:", error);
+      send(response, isClientError ? 400 : 500, isClientError ? error.message : "Could not save the Advent music.");
     }
     return;
   }
@@ -1178,6 +1128,19 @@ const server = http.createServer(async (request, response) => {
       console.error("Could not load voice message:", error.message);
       send(response, 503, "Not available right now.");
     });
+    return;
+  }
+
+  if (pathname.startsWith("/advent-audio/") && (request.method === "GET" || request.method === "HEAD")) {
+    const name = pathname.slice("/advent-audio/".length);
+    if (!ADVENT_AUDIO_NAME.test(name)) return send(response, 404, "Not found.");
+    try {
+      await serveAdventAudio(request, response, name);
+    } catch (error) {
+      console.error("Could not load Advent music:", error.message);
+      if (!response.headersSent) send(response, 503, "Advent music is not available right now.");
+      else response.destroy();
+    }
     return;
   }
 

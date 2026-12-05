@@ -109,8 +109,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(appScriptResponse.status, 200);
   const appScript = await appScriptResponse.text();
   assert.match(appScript, /open\.spotify\.com\/embed\/track/);
-  assert.match(appScript, /api\/audius\/tracks\//);
+  assert.match(appScript, /advent-audio/);
   assert.match(appScript, /player\.controls = true/);
+  assert.doesNotMatch(appScript, /audius/i);
 
   const letterStylesResponse = await fetch(`${baseUrl}/home.css`);
   assert.equal(letterStylesResponse.status, 200);
@@ -155,24 +156,13 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(initialSettings.adventStartDate, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(initialSettings.adventCalendar.length, 21);
   assert.equal(initialSettings.adventCalendar[0].spotifyTrack, null);
-  assert.equal(initialSettings.adventCalendar[0].audiusTrack, null);
+  assert.equal(initialSettings.adventCalendar[0].audioSrc, "");
+  assert.deepEqual(initialSettings.adventTracks, []);
   assert.deepEqual(initialSettings.letterVideos, [{ type: "tiktok", id: legacyTikTokId }]);
   assert.equal(initialSettings.tiktoks, undefined);
 
-  const unauthorizedAudiusSearch = await fetch(`${baseUrl}/api/audius/search?q=holiday`);
-  assert.equal(unauthorizedAudiusSearch.status, 401);
-  const shortAudiusSearch = await fetch(`${baseUrl}/api/audius/search?q=x`, {
-    headers: { Authorization: authorization }
-  });
-  assert.equal(shortAudiusSearch.status, 400);
-  const longAudiusSearch = await fetch(`${baseUrl}/api/audius/search?q=${"x".repeat(121)}`, {
-    headers: { Authorization: authorization }
-  });
-  assert.equal(longAudiusSearch.status, 400);
-  const invalidAudiusRange = await fetch(`${baseUrl}/api/audius/tracks/Jab72/stream`, {
-    headers: { Range: "items=0-1" }
-  });
-  assert.equal(invalidAudiusRange.status, 416);
+  const removedAudiusEndpoint = await fetch(`${baseUrl}/api/audius/search?q=holiday`);
+  assert.equal(removedAudiusEndpoint.status, 404);
 
   const mp4 = Buffer.alloc(32);
   mp4.writeUInt32BE(24, 0);
@@ -229,6 +219,27 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(audioResponse.headers.get("content-type"), /audio\/webm/);
   assert.deepEqual(Buffer.from(await audioResponse.arrayBuffer()), webm);
 
+  const mp3 = Buffer.from("ID3sample advent track");
+  const adventAudioUploadResponse = await fetch(`${baseUrl}/api/advent-audio`, {
+    method: "POST",
+    headers: {
+      Authorization: authorization,
+      "X-Original-Filename": encodeURIComponent("Winter lights.mp3")
+    },
+    body: mp3
+  });
+  assert.equal(adventAudioUploadResponse.status, 200);
+  const uploadedAdventTrack = await adventAudioUploadResponse.json();
+  assert.equal(uploadedAdventTrack.name, "Winter lights.mp3");
+  assert.match(uploadedAdventTrack.src, /^\/advent-audio\/[a-f0-9]{16}\.mp3$/);
+
+  const adventAudioRangeResponse = await fetch(`${baseUrl}${uploadedAdventTrack.src}`, {
+    headers: { Range: "bytes=0-4" }
+  });
+  assert.equal(adventAudioRangeResponse.status, 206);
+  assert.equal(adventAudioRangeResponse.headers.get("content-range"), `bytes 0-4/${mp3.length}`);
+  assert.deepEqual(Buffer.from(await adventAudioRangeResponse.arrayBuffer()), mp3.subarray(0, 5));
+
   const invalidAudioUpload = await fetch(`${baseUrl}/api/memory-audio`, {
     method: "POST",
     headers: { Authorization: authorization },
@@ -239,15 +250,20 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
   const photoUploadResponse = await fetch(`${baseUrl}/api/photos`, {
     method: "POST",
-    headers: { Authorization: authorization },
+    headers: {
+      Authorization: authorization,
+      "X-Original-Filename": encodeURIComponent("Cabin at night.png")
+    },
     body: png
   });
   assert.equal(photoUploadResponse.status, 200);
   const uploadedPhoto = await photoUploadResponse.json();
+  assert.equal(uploadedPhoto.name, "Cabin at night.png");
 
   const settingsToSave = {
     ...initialSettings,
-    photos: [{ src: uploadedPhoto.src, page: "advent", x: 50, y: 50, w: 25, rot: 0 }],
+    photos: [{ src: uploadedPhoto.src, name: uploadedPhoto.name, page: "advent", x: 50, y: 50, w: 25, rot: 0 }],
+    adventTracks: [uploadedAdventTrack],
     giftCardCode: "TEST-GIFT-CODE-123",
     giftCardPin: "00427626",
     memoryNote: "A favorite Christmas morning.",
@@ -261,7 +277,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
         message: "You make every day brighter.",
         photoSrc: uploadedPhoto.src,
         videoSrc: "",
-        audiusTrack: { id: "Jab72", title: "Winter Song", artist: "A Holiday Artist" }
+        audioSrc: uploadedAdventTrack.src
       };
       if (index === 1) return {
         ...day,
@@ -295,11 +311,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(savedSettings.voiceMessageSrc, uploadedAudio.src);
   assert.equal(savedSettings.adventCalendar[0].title, "A favorite memory");
   assert.equal(savedSettings.adventCalendar[0].photoSrc, uploadedPhoto.src);
-  assert.deepEqual(savedSettings.adventCalendar[0].audiusTrack, {
-    id: "Jab72",
-    title: "Winter Song",
-    artist: "A Holiday Artist"
-  });
+  assert.equal(savedSettings.photos[0].name, "Cabin at night.png");
+  assert.deepEqual(savedSettings.adventTracks, [uploadedAdventTrack]);
+  assert.equal(savedSettings.adventCalendar[0].audioSrc, uploadedAdventTrack.src);
   assert.equal(savedSettings.adventCalendar[1].videoSrc, uploaded.src);
   assert.deepEqual(savedSettings.adventCalendar[1].spotifyTrack, {
     id: "4uLU6hMCjMI75M1A2tKUQC",
@@ -338,7 +352,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   });
   assert.equal(invalidSpotifyTrackResponse.status, 400);
 
-  const invalidAudiusTrackResponse = await fetch(`${baseUrl}/api/settings`, {
+  const invalidAdventTrackResponse = await fetch(`${baseUrl}/api/settings`, {
     method: "POST",
     headers: {
       Authorization: authorization,
@@ -347,11 +361,11 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
     body: JSON.stringify({
       ...savedSettings,
       adventCalendar: savedSettings.adventCalendar.map((day, index) => index === 0
-        ? { ...day, audiusTrack: { id: "invalid_id", title: "Song", artist: "Artist" } }
+        ? { ...day, audioSrc: "/advent-audio/not-a-track.mp3" }
         : day)
     })
   });
-  assert.equal(invalidAudiusTrackResponse.status, 400);
+  assert.equal(invalidAdventTrackResponse.status, 400);
 
   const invalidPinResponse = await fetch(`${baseUrl}/api/settings`, {
     method: "POST",
@@ -371,8 +385,10 @@ test("static export includes referenced uploaded MP4s", () => {
   const adventVideoName = "abcdef0123456789.mp4";
   const adventPhotoName = "1122334455667788.jpg";
   const audioName = "fedcba9876543210.webm";
+  const adventTrackName = "0011223344556677.mp3";
   const videoBytes = Buffer.from("test video bytes");
   const audioBytes = Buffer.from("test voice message bytes");
+  const adventTrackBytes = Buffer.from("ID3 test advent song");
   const fontBytes = Buffer.from("test font bytes");
 
   try {
@@ -387,11 +403,13 @@ test("static export includes referenced uploaded MP4s", () => {
     fs.writeFileSync(path.join(dataDirectory, "site-settings.json"), JSON.stringify({
       letterVideos: [{ type: "upload", src: `/videos/${videoName}`, name: "holiday.mp4" }],
       photos: [{ src: `/photos/${adventPhotoName}`, page: "advent", x: 50, y: 50, w: 25, rot: 0 }],
+      adventTracks: [{ src: `/advent-audio/${adventTrackName}`, name: "Cozy evening.mp3" }],
       adventCalendar: Array.from({ length: 21 }, (_, index) => ({
         title: "",
         message: "",
         photoSrc: index === 0 ? `/photos/${adventPhotoName}` : "",
-        videoSrc: index === 0 ? `/videos/${adventVideoName}` : ""
+        videoSrc: index === 0 ? `/videos/${adventVideoName}` : "",
+        audioSrc: index === 0 ? `/advent-audio/${adventTrackName}` : ""
       })),
       voiceMessageSrc: `/memory-audio/${audioName}`
     }));
@@ -399,6 +417,7 @@ test("static export includes referenced uploaded MP4s", () => {
     fs.writeFileSync(path.join(dataDirectory, "videos", adventVideoName), Buffer.from("advent video bytes"));
     fs.writeFileSync(path.join(dataDirectory, "photos", adventPhotoName), Buffer.from("advent photo bytes"));
     fs.writeFileSync(path.join(dataDirectory, "memory-audio", audioName), audioBytes);
+    fs.writeFileSync(path.join(dataDirectory, "memory-audio", adventTrackName), adventTrackBytes);
 
     for (const file of ["server.js", "export.js"]) {
       fs.copyFileSync(path.join(__dirname, "..", file), path.join(exportDirectory, file));
@@ -436,6 +455,10 @@ test("static export includes referenced uploaded MP4s", () => {
     assert.deepEqual(
       fs.readFileSync(path.join(exportDirectory, "dist", "memory-audio", audioName)),
       audioBytes
+    );
+    assert.deepEqual(
+      fs.readFileSync(path.join(exportDirectory, "dist", "advent-audio", adventTrackName)),
+      adventTrackBytes
     );
     assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "gift-card.js")), true);
     assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "memory-ornament.js")), true);

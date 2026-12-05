@@ -22,6 +22,8 @@ const videoInput = document.querySelector("#video-input");
 const tiktokUrl = document.querySelector("#tiktok-url");
 const videoStatus = document.querySelector("#video-status");
 const adventDaysContainer = document.querySelector("#advent-admin-days");
+const adventAudioInput = document.querySelector("#advent-audio-input");
+const adventTrackLibrary = document.querySelector("#advent-track-library");
 const addTikTokButton = document.querySelector("#add-tiktok");
 const letterPreviewTools = document.querySelector("#letter-preview-tools");
 const resizeLetterButton = document.querySelector("#resize-letter");
@@ -34,7 +36,8 @@ const letterExtraOutput = document.querySelector("#letter-extra-output");
 
 let photos = [];
 let letterVideos = [];
-let adventCalendar = Array.from({ length: 21 }, () => ({ title: "", message: "", photoSrc: "", videoSrc: "", spotifyTrack: null, audiusTrack: null }));
+let adventTracks = [];
+let adventCalendar = Array.from({ length: 21 }, () => ({ title: "", message: "", photoSrc: "", videoSrc: "", audioSrc: "", spotifyTrack: null }));
 let voiceMessageSrc = "";
 let memoryRecorder = null;
 let memoryRecordingStream = null;
@@ -79,7 +82,7 @@ function setFormValues(settings) {
   renderPreview();
 }
 
-const snapshot = () => JSON.stringify({ values: currentValues(), photos, letterVideos, adventCalendar, letterExtraSpace, voiceMessageSrc });
+const snapshot = () => JSON.stringify({ values: currentValues(), photos, letterVideos, adventTracks, adventCalendar, letterExtraSpace, voiceMessageSrc });
 
 function tikTokVideoId(value) {
   try {
@@ -130,6 +133,9 @@ function normalizeAdventCalendar(value) {
       message: typeof day?.message === "string" ? day.message : "",
       photoSrc: typeof day?.photoSrc === "string" ? day.photoSrc : "",
       videoSrc: typeof day?.videoSrc === "string" ? day.videoSrc : "",
+      audioSrc: typeof day?.audioSrc === "string" && /^\/advent-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(day.audioSrc)
+        ? day.audioSrc
+        : "",
       spotifyTrack: day?.spotifyTrack &&
         typeof day.spotifyTrack.id === "string" && /^[A-Za-z0-9]{22}$/.test(day.spotifyTrack.id) &&
         typeof day.spotifyTrack.title === "string" && typeof day.spotifyTrack.artist === "string"
@@ -138,18 +144,19 @@ function normalizeAdventCalendar(value) {
           title: day.spotifyTrack.title.slice(0, 200),
           artist: day.spotifyTrack.artist.slice(0, 200)
         }
-        : null,
-      audiusTrack: day?.audiusTrack &&
-        typeof day.audiusTrack.id === "string" && /^[A-Za-z0-9]{1,32}$/.test(day.audiusTrack.id) &&
-        typeof day.audiusTrack.title === "string" && typeof day.audiusTrack.artist === "string"
-        ? {
-          id: day.audiusTrack.id,
-          title: day.audiusTrack.title.slice(0, 200),
-          artist: day.audiusTrack.artist.slice(0, 200)
-        }
         : null
     };
   });
+}
+
+function normalizeAdventTracks(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(track => track &&
+      typeof track.src === "string" && /^\/advent-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(track.src) &&
+      typeof track.name === "string")
+    .slice(0, 21)
+    .map(track => ({ src: track.src, name: track.name.slice(0, 120) }));
 }
 
 function renderAdventFields() {
@@ -198,7 +205,7 @@ function renderAdventFields() {
     noPhoto.value = "";
     photo.append(noPhoto);
     for (const item of photos) {
-      const option = el("option", item.src.split("/").pop());
+      const option = el("option", item.name || "Previously uploaded photo");
       option.value = item.src;
       photo.append(option);
     }
@@ -231,113 +238,48 @@ function renderAdventFields() {
     videoInput.setAttribute("aria-label", `Upload an MP4 for door ${index + 1}`);
     videoLabel.append(videoInput);
 
-    const audiusField = el("div", "", "field advent-audius-field");
-    audiusField.append(el("span", "Audius song (optional)", "field-head"));
-    const searchControls = el("div", "", "audius-search-controls");
-    const searchInput = document.createElement("input");
-    searchInput.type = "search";
-    searchInput.maxLength = 120;
-    searchInput.placeholder = "Search songs or artists";
-    searchInput.setAttribute("aria-label", `Search Audius for a song for door ${index + 1}`);
-    const searchButton = el("button", "Search Audius", "ghost-button");
-    searchButton.type = "button";
-    searchControls.append(searchInput, searchButton);
-    const searchStatus = el("p", "", "field-hint audius-search-status");
-    searchStatus.setAttribute("role", "status");
-    searchStatus.setAttribute("aria-live", "polite");
-    const searchResults = el("div", "", "audius-search-results");
-    audiusField.append(searchControls, searchStatus, searchResults);
-
-    const searchAudius = async () => {
-      const query = searchInput.value.trim();
-      if (query.length < 2) {
-        searchStatus.textContent = "Type at least two characters to search.";
-        searchStatus.classList.add("is-error");
-        searchResults.replaceChildren();
-        return;
-      }
-
-      searchButton.disabled = true;
-      searchStatus.classList.remove("is-error");
-      searchStatus.textContent = "Searching Audius…";
-      searchResults.replaceChildren();
-      try {
-        const response = await fetch(`/api/audius/search?q=${encodeURIComponent(query)}`, { cache: "no-store" });
-        const responseBody = await response.text();
-        let result;
-        try {
-          result = JSON.parse(responseBody);
-        } catch {
-          result = {};
-        }
-        if (!response.ok) throw new Error(result.error || responseBody || `Audius search failed (${response.status}).`);
-        if (!Array.isArray(result.tracks)) throw new Error("Audius returned an invalid search response.");
-
-        const tracks = result.tracks.filter(track => track &&
-          typeof track.id === "string" && /^[A-Za-z0-9]{1,32}$/.test(track.id) &&
-          typeof track.title === "string" && typeof track.artist === "string");
-        if (!tracks.length) {
-          searchStatus.textContent = "No songs found. Try another title or artist.";
-          return;
-        }
-
-        searchStatus.textContent = `${tracks.length} songs found.`;
-        for (const track of tracks) {
-          const row = el("div", "", "audius-track-result");
-          const labels = el("span", "", "audius-track-labels");
-          labels.append(el("strong", track.title), el("span", track.artist));
-          const addTrack = el("button", "Add to door", "ghost-button");
-          addTrack.type = "button";
-          addTrack.addEventListener("click", () => {
-            day.spotifyTrack = null;
-            day.audiusTrack = { id: track.id, title: track.title.slice(0, 200), artist: track.artist.slice(0, 200) };
-            renderAdventFields();
-            renderPreview();
-            refreshDirty();
-            adventDaysContainer.querySelector(`[data-advent-track-remove="${index}"]`)?.focus();
-          });
-          row.append(labels, addTrack);
-          searchResults.append(row);
-        }
-      } catch (error) {
-        searchStatus.textContent = error.message || "Audius search failed. Try again.";
-        searchStatus.classList.add("is-error");
-      } finally {
-        searchButton.disabled = false;
-      }
-    };
-    searchButton.addEventListener("click", searchAudius);
-    searchInput.addEventListener("keydown", event => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        searchAudius();
-      }
+    const audioLabel = document.createElement("label");
+    audioLabel.className = "field";
+    audioLabel.append(el("span", "Song (optional)", "field-head"));
+    const audio = document.createElement("select");
+    audio.dataset.adventAudioSelect = String(index);
+    audio.setAttribute("aria-label", `Song for door ${index + 1}`);
+    const noSong = el("option", "No song");
+    noSong.value = "";
+    audio.append(noSong);
+    for (const track of adventTracks) {
+      const option = el("option", track.name);
+      option.value = track.src;
+      audio.append(option);
+    }
+    audio.value = day.audioSrc;
+    audio.addEventListener("change", () => {
+      day.audioSrc = audio.value;
+      if (audio.value) day.spotifyTrack = null;
+      renderAdventFields();
+      renderPreview();
+      refreshDirty();
+      adventDaysContainer.querySelector(`[data-advent-audio-select="${index}"]`).focus();
     });
+    audioLabel.append(audio);
 
-    const selectedSong = day.audiusTrack || day.spotifyTrack;
-    if (selectedSong) {
-      const selectedTrack = el("div", "", "advent-selected-track");
-      const selectedLabel = el("span", "", "audius-track-labels");
-      selectedLabel.append(
-        el("strong", selectedSong.title),
-        el("span", `${day.audiusTrack ? "By" : "Legacy Spotify track ·"} ${selectedSong.artist}`)
-      );
+    details.append(titleLabel, messageLabel, photoLabel, uploadPhotoLabel, videoLabel, audioLabel);
+    if (day.spotifyTrack) {
+      const legacyTrack = el("div", "", "advent-selected-track");
+      const legacyLabel = el("span", "", "advent-track-labels");
+      legacyLabel.append(el("strong", day.spotifyTrack.title), el("span", `Older Spotify song · ${day.spotifyTrack.artist}`));
       const removeTrack = el("button", "Remove song", "ghost-button");
       removeTrack.type = "button";
-      removeTrack.dataset.adventTrackRemove = String(index);
       removeTrack.addEventListener("click", () => {
         day.spotifyTrack = null;
-        day.audiusTrack = null;
         renderAdventFields();
         renderPreview();
         refreshDirty();
-        adventDaysContainer.querySelector(`[data-index="${index}"] input[type="search"]`)?.focus();
+        adventDaysContainer.querySelector(`[data-advent-audio-select="${index}"]`).focus();
       });
-      selectedTrack.append(selectedLabel, removeTrack);
-      audiusField.append(selectedTrack);
+      legacyTrack.append(legacyLabel, removeTrack);
+      details.append(legacyTrack);
     }
-
-    details.append(titleLabel, messageLabel, photoLabel, uploadPhotoLabel, videoLabel, audiusField);
     if (day.videoSrc) {
       const videoStatus = el("p", `Video added: ${day.videoSrc.split("/").pop()}`, "field-hint");
       const removeVideo = el("button", "Remove video", "ghost-button");
@@ -537,12 +479,14 @@ function renderPreview() {
           video.preload = "metadata";
           reveal.append(video);
         }
-        if (day.audiusTrack?.id && /^[A-Za-z0-9]{1,32}$/.test(day.audiusTrack.id)) {
+        if (day.audioSrc && /^\/advent-audio\/[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(day.audioSrc)) {
+          const track = adventTracks.find(item => item.src === day.audioSrc);
+          reveal.append(el("p", track?.name || "Advent song", "advent-audio-name"));
           const player = document.createElement("audio");
-          player.src = `/api/audius/tracks/${encodeURIComponent(day.audiusTrack.id)}/stream`;
+          player.src = day.audioSrc;
           player.controls = true;
           player.preload = "none";
-          player.setAttribute("aria-label", `Play ${day.audiusTrack.title}`);
+          player.setAttribute("aria-label", `Play ${track?.name || "Advent song"}`);
           reveal.append(player);
         } else if (day.spotifyTrack?.id && /^[A-Za-z0-9]{22}$/.test(day.spotifyTrack.id)) {
           const player = document.createElement("iframe");
@@ -806,14 +750,42 @@ function renderPhotoList() {
   }
 }
 
+function renderAdventTrackLibrary() {
+  adventTrackLibrary.replaceChildren();
+  if (!adventTracks.length) {
+    adventTrackLibrary.append(el("p", "No music files uploaded yet.", "field-hint"));
+    return;
+  }
+  for (const track of adventTracks) {
+    const row = el("div", "", "advent-track-row");
+    row.append(el("span", track.name, "advent-track-name"));
+    const remove = el("button", "Remove", "ghost-button");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Remove ${track.name}`);
+    remove.addEventListener("click", () => {
+      adventTracks = adventTracks.filter(item => item !== track);
+      for (const day of adventCalendar) {
+        if (day.audioSrc === track.src) day.audioSrc = "";
+      }
+      renderAdventTrackLibrary();
+      renderAdventFields();
+      renderPreview();
+      refreshDirty();
+      adventAudioInput.focus();
+    });
+    row.append(remove);
+    adventTrackLibrary.append(row);
+  }
+}
+
 function renderMemoryPhotoChoices() {
   const selected = memoryPhotoSelect.value;
   memoryPhotoSelect.replaceChildren();
   const none = el("option", "No photo");
   none.value = "";
   memoryPhotoSelect.append(none);
-  photos.forEach((photo, index) => {
-    const option = el("option", `Photo ${index + 1}`);
+  photos.forEach(photo => {
+    const option = el("option", photo.name || "Previously uploaded photo");
     option.value = photo.src;
     memoryPhotoSelect.append(option);
   });
@@ -1108,12 +1080,16 @@ async function shrink(file) {
 async function uploadPhotoAsset(file, page) {
   if (photos.length >= 33) throw new Error("That's the most photos (33). Remove one to add another.");
   const body = await shrink(file);
-  const response = await fetch("/api/photos", { method: "POST", body });
+  const response = await fetch("/api/photos", {
+    method: "POST",
+    headers: { "X-Original-Filename": encodeURIComponent(file.name) },
+    body
+  });
   if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
   if (!response.ok) throw new Error((await response.text()) || "Couldn't upload that photo.");
-  const { src } = await response.json();
+  const { src, name } = await response.json();
   const offset = (photos.length * 6) % 24;
-  photos.push({ src, page, x: 40 + offset, y: 40 + offset, w: 25, rot: 0 });
+  photos.push({ src, name: name || file.name, page, x: 40 + offset, y: 40 + offset, w: 25, rot: 0 });
   selectedPhoto = src;
   return src;
 }
@@ -1132,6 +1108,37 @@ photoInput.addEventListener("change", async () => {
       setStatus("Photo added. Drag it where you want it, then save.", "dirty");
     } catch (error) {
       setStatus(error.message || "Couldn't upload that photo.", "error");
+    }
+  }
+});
+
+adventAudioInput.addEventListener("change", async () => {
+  const chosen = [...adventAudioInput.files];
+  adventAudioInput.value = "";
+  for (const file of chosen) {
+    try {
+      if (adventTracks.length >= 21) {
+        throw new Error("You can upload up to 21 music files. Remove one to add another.");
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        throw new Error(`${file.name} is too big. Music files must be 25 MB or smaller.`);
+      }
+      setStatus(`Uploading ${file.name}…`);
+      const response = await fetch("/api/advent-audio", {
+        method: "POST",
+        headers: { "X-Original-Filename": encodeURIComponent(file.name) },
+        body: file
+      });
+      if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
+      if (!response.ok) throw new Error((await response.text()) || `Couldn't upload ${file.name}.`);
+      const track = await response.json();
+      adventTracks.push({ src: track.src, name: track.name || file.name });
+      renderAdventTrackLibrary();
+      renderAdventFields();
+      refreshDirty();
+      setStatus(`${file.name} added. Choose it on an Advent door, then save.`, "dirty");
+    } catch (error) {
+      setStatus(error.message || `Couldn't upload ${file.name}.`, "error");
     }
   }
 });
@@ -1200,6 +1207,7 @@ fetch("/api/settings", { cache: "no-store" })
   })
   .then(settings => {
     photos = Array.isArray(settings.photos) ? settings.photos : [];
+    adventTracks = normalizeAdventTracks(settings.adventTracks);
     adventCalendar = normalizeAdventCalendar(settings.adventCalendar);
     renderMemoryPhotoChoices();
     voiceMessageSrc = typeof settings.voiceMessageSrc === "string" &&
@@ -1218,6 +1226,7 @@ fetch("/api/settings", { cache: "no-store" })
       : 0;
     setFormValues(settings);
     renderAdventFields();
+    renderAdventTrackLibrary();
     renderPhotoList();
     renderVideoList();
     savedSnapshot = snapshot();
@@ -1279,19 +1288,21 @@ async function save() {
     const response = await fetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...currentValues(), photos, letterVideos, adventCalendar, letterExtraSpace, voiceMessageSrc })
+      body: JSON.stringify({ ...currentValues(), photos, letterVideos, adventTracks, adventCalendar, letterExtraSpace, voiceMessageSrc })
     });
     if (response.status === 401) throw new Error("Your sign-in expired. Refresh the page and sign in again.");
     if (!response.ok) throw new Error((await response.text()) || `Save failed (${response.status}).`);
     const saved = await response.json();
     photos = saved.photos || [];
     letterVideos = saved.letterVideos || [];
+    adventTracks = normalizeAdventTracks(saved.adventTracks);
     adventCalendar = normalizeAdventCalendar(saved.adventCalendar);
     letterExtraSpace = saved.letterExtraSpace || 0;
     voiceMessageSrc = saved.voiceMessageSrc || "";
     setMemoryAudioPreview(voiceMessageSrc);
     setFormValues(saved);
     renderAdventFields();
+    renderAdventTrackLibrary();
     renderPhotoList();
     renderVideoList();
     savedSnapshot = snapshot();

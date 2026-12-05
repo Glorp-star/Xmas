@@ -692,15 +692,14 @@ body.is-christmas .photo-layer { display: none; }
 .advent-admin-day .field textarea { min-height: 78px; }
 .advent-admin-day .advent-upload { margin: 12px 8px 0 0; }
 .advent-admin-day .field-hint { overflow-wrap: anywhere; }
-.audius-search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-.audius-search-controls .ghost-button, .audius-track-result .ghost-button, .advent-selected-track .ghost-button { min-height: 40px; padding: 0 12px; font-size: 12px; }
-.audius-search-results { display: grid; gap: 8px; margin-top: 8px; }
-.audius-track-result, .advent-selected-track { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(220, 244, 241, .14); border-radius: 10px; background: rgba(3, 17, 29, .3); }
-.audius-track-labels { display: grid; min-width: 0; gap: 3px; }
-.audius-track-labels strong { color: var(--snow); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
-.audius-track-labels > span { color: var(--mist); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
-.audius-search-status { margin: 8px 0 0; }
-.audius-search-status.is-error { color: #ffd2bd; }
+.advent-track-library { display: grid; gap: 8px; margin-top: 10px; }
+.advent-track-row, .advent-selected-track { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(220, 244, 241, .14); border-radius: 10px; background: rgba(3, 17, 29, .3); }
+.advent-track-name { min-width: 0; color: var(--snow); font-size: 13px; overflow-wrap: anywhere; }
+.advent-track-row .ghost-button, .advent-selected-track .ghost-button { min-height: 40px; padding: 0 12px; font-size: 12px; }
+.advent-track-labels { display: grid; min-width: 0; gap: 3px; }
+.advent-track-labels strong { color: var(--snow); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.advent-track-labels > span { color: var(--mist); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.advent-audio-name { margin: 14px 0 0; color: var(--snow); font-size: 13px; overflow-wrap: anywhere; }
 .advent-surprise-media iframe, .pv-advent-reveal iframe { display: block; width: min(100%, 420px); height: 152px; margin: 16px auto 0; border: 0; border-radius: 12px; background: #102b38; }
 .advent-surprise-media audio, .pv-advent-reveal audio { display: block; width: min(100%, 420px); margin: 16px auto 0; }
 .pv-advent-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 18px; }
@@ -715,7 +714,5 @@ body.is-christmas .photo-layer { display: none; }
 @media (max-width: 480px) {
   .advent-admin-day { padding: 12px; }
   .advent-admin-day .advent-upload { margin-right: 4px; padding: 0 14px; }
-  .audius-track-result, .advent-selected-track { align-items: flex-start; flex-direction: column; }
-  .audius-search-controls { grid-template-columns: minmax(0, 1fr); }
-  .audius-search-controls .ghost-button { justify-self: start; }
+  .advent-track-row, .advent-selected-track { align-items: flex-start; flex-direction: column; }
 }

@@ -56,4 +56,27 @@ if (settings.voiceMessageSrc) {
   fs.mkdirSync(path.join(out, "memory-audio"), { recursive: true });
   fs.copyFileSync(source, path.join(out, "memory-audio", audioName));
 }
+
+const adventTracks = new Map((settings.adventTracks || []).map(track => [track.src, track]));
+const usedAdventAudio = new Set();
+for (const day of settings.adventCalendar || []) {
+  if (!day?.audioSrc) continue;
+  const track = adventTracks.get(day.audioSrc);
+  const audioName = path.basename(day.audioSrc);
+  if (!track || !day.audioSrc.startsWith("/advent-audio/") ||
+      !/^[a-f0-9]{16}\.(webm|mp3|wav|ogg|m4a)$/.test(audioName)) {
+    throw new Error("An Advent music reference is invalid.");
+  }
+  usedAdventAudio.add(audioName);
+}
+if (usedAdventAudio.size) {
+  const audioSource = path.join(process.env.DATA_DIR || path.join(__dirname, "data"), "memory-audio");
+  const audioOutput = path.join(out, "advent-audio");
+  fs.mkdirSync(audioOutput, { recursive: true });
+  for (const name of usedAdventAudio) {
+    const source = path.join(audioSource, name);
+    if (!fs.existsSync(source)) throw new Error(`Could not find Advent music file ${name} in the local data folder.`);
+    fs.copyFileSync(source, path.join(audioOutput, name));
+  }
+}
 console.log("Done. Upload the contents of the dist folder to your host.");
