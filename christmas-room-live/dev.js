@@ -6,6 +6,29 @@ const content = document.querySelector("#pv-content");
 const thumb = document.querySelector("#pv-thumb");
 const tabs = [...document.querySelectorAll(".preview-tab")];
 const LETTER_DESIGN_WIDTH = 620;
+const PREMADE_BEST_FRIEND_NOTES = [
+  { title: "A little reminder", message: "I'm so glad you're my best friend. You make regular days more fun just by being there." },
+  { title: "One thing I admire", message: "I admire how you keep being yourself. You don't need to be perfect to be someone people love having around." },
+  { title: "A laugh for today", message: "Thanks for laughing at my jokes, even the ones that need a little work. I owe you a really good one soon." },
+  { title: "Your good heart", message: "You notice when people need kindness, and you give it so naturally. That's one of my favorite things about you." },
+  { title: "Best-friend perk", message: "You get unlimited access to my weird thoughts, bad jokes, and enthusiastic plans. No returns accepted." },
+  { title: "A favorite kind of day", message: "Some of my favorite days are the simple ones when we hang out and talk about everything and nothing." },
+  { title: "Thank you", message: "Thank you for listening and being honest with me. I'm lucky I can talk to you about anything." },
+  { title: "Your cheer squad", message: "If something feels hard right now, take it one step at a time. I'm in your corner, cheering you on." },
+  { title: "Cozy-day mission", message: "Get comfy, find a snack, and give yourself permission to relax for a while. You deserve a slow moment." },
+  { title: "A tiny adventure", message: "Let's plan a mini adventure soon, even if it's just a walk, a movie, or trying a new snack together." },
+  { title: "The little things", message: "I appreciate the small ways you show up for me. You might not notice them, but I do." },
+  { title: "Official compliment", message: "You have a way of making people feel welcome. That's a special thing, and I hope you know it." },
+  { title: "For a rough day", message: "If today feels like a lot, you don't have to figure everything out at once. I'm here if you want company." },
+  { title: "Our kind of fun", message: "I hope we never run out of stories, inside jokes, or reasons to laugh until we can't talk." },
+  { title: "Something I'm proud of", message: "I'm proud of you for trying, learning, and keeping going. I hope you feel proud of yourself too." },
+  { title: "Friendship is a gift", message: "One of my favorite things about this year is getting to be your friend. That's a gift all by itself." },
+  { title: "Pick the plan", message: "You pick what we do next: movie night, a game, a snack run, or something completely random." },
+  { title: "No need to pretend", message: "You can be yourself with me on good days, messy days, and all the in-between ones." },
+  { title: "An important award", message: "This officially recognizes you as one of my favorite people. Your prize is more friend time." },
+  { title: "Christmas Eve note", message: "Thanks for making this year brighter just by being part of it. I hope your Christmas is full of cozy, happy moments." },
+  { title: "One last little note", message: "Whatever next year brings, I'm glad we'll keep making memories together. Merry Christmas, bestie!" }
+];
 
 const photoList = document.querySelector("#photo-list");
 const photoInput = document.querySelector("#photo-input");
@@ -24,6 +47,8 @@ const videoStatus = document.querySelector("#video-status");
 const adventDaysContainer = document.querySelector("#advent-admin-days");
 const adventAudioInput = document.querySelector("#advent-audio-input");
 const adventTrackLibrary = document.querySelector("#advent-track-library");
+const fillAdventNotesButton = document.querySelector("#fill-advent-notes");
+const adventPresetStatus = document.querySelector("#advent-preset-status");
 const addTikTokButton = document.querySelector("#add-tiktok");
 const letterPreviewTools = document.querySelector("#letter-preview-tools");
 const resizeLetterButton = document.querySelector("#resize-letter");
@@ -1141,6 +1166,26 @@ adventAudioInput.addEventListener("change", async () => {
   }
 });
 
+fillAdventNotesButton.addEventListener("click", () => {
+  let updatedDays = 0;
+  adventCalendar = adventCalendar.map((day, index) => {
+    const preset = PREMADE_BEST_FRIEND_NOTES[index];
+    if (!preset) return day;
+    const title = day.title.trim() ? day.title : preset.title;
+    const message = day.message.trim() ? day.message : preset.message;
+    if (title !== day.title || message !== day.message) updatedDays += 1;
+    return { ...day, title, message };
+  });
+
+  renderAdventFields();
+  renderPreview();
+  refreshDirty();
+  adventPresetStatus.textContent = updatedDays
+    ? `Added notes to ${updatedDays} door${updatedDays === 1 ? "" : "s"}. Edit any wording before saving.`
+    : "Every door already has a title and note, so I left your text unchanged.";
+  adventPresetStatus.hidden = false;
+});
+
 adventDaysContainer.addEventListener("change", async event => {
   const target = event.target;
   const index = Number(target.dataset.adventPhotoIndex || target.dataset.adventVideoIndex);
@@ -1229,6 +1274,7 @@ fetch("/api/settings", { cache: "no-store" })
     renderVideoList();
     savedSnapshot = snapshot();
     loaded = true;
+    fillAdventNotesButton.disabled = false;
   })
   .catch(error => {
     setStatus(error.message, "error");

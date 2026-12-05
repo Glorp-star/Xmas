@@ -683,6 +683,8 @@ body.is-christmas .photo-layer { display: none; }
 }
 
 /* ---------- Advent calendar settings and preview ---------- */
+.advent-presets { display: grid; justify-items: start; gap: 6px; margin: 14px 0; }
+.advent-presets .field-hint { margin: 0; }
 .advent-admin-days { display: grid; gap: 10px; margin-top: 20px; }
 .advent-admin-day { padding: 14px 16px 18px; border: 1px solid rgba(220, 244, 241, .14); border-radius: 14px; background: rgba(3, 17, 29, .24); }
 .advent-admin-day[open] { border-color: rgba(239, 201, 121, .32); }

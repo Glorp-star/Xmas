@@ -100,7 +100,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
 
   const devPageResponse = await fetch(`${baseUrl}/dev`, { headers: { Authorization: authorization } });
   assert.equal(devPageResponse.status, 200);
-  assert.match(await devPageResponse.text(), /src="\/audio-player\.js"/);
+  const devPageHtml = await devPageResponse.text();
+  assert.match(devPageHtml, /src="\/audio-player\.js"/);
+  assert.match(devPageHtml, /id="fill-advent-notes"/);
 
   const playerScriptResponse = await fetch(`${baseUrl}/letter-video-player.js`);
   assert.equal(playerScriptResponse.status, 200);
@@ -127,7 +129,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
 
   const devScriptResponse = await fetch(`${baseUrl}/dev.js`);
   assert.equal(devScriptResponse.status, 200);
-  assert.match(await devScriptResponse.text(), /createCustomAudioPlayer/);
+  const devScript = await devScriptResponse.text();
+  assert.match(devScript, /createCustomAudioPlayer/);
+  assert.match(devScript, /PREMADE_BEST_FRIEND_NOTES/);
 
   const letterStylesResponse = await fetch(`${baseUrl}/home.css`);
   assert.equal(letterStylesResponse.status, 200);

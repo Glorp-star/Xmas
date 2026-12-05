@@ -171,6 +171,11 @@
           <fieldset class="settings-group">
             <legend>Advent calendar</legend>
             <p class="field-hint">Visitors open the Advent button beside the countdown, then choose any door that has unlocked. Doors unlock daily for 21 days.</p>
+            <div class="advent-presets">
+              <button class="ghost-button" id="fill-advent-notes" type="button" disabled>Add best-friend notes</button>
+              <p class="field-hint">Fills only blank titles and notes. Edit anything before saving.</p>
+              <p class="field-hint" id="advent-preset-status" role="status" aria-live="polite" hidden></p>
+            </div>
             <label class="ghost-button upload-button">Add music files<input id="advent-audio-input" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm" multiple></label>
             <p class="field-hint">Upload up to 21 audio files (25 MB max each), then choose one for any door. File names stay visible here.</p>
             <div class="advent-track-library" id="advent-track-library"></div>
