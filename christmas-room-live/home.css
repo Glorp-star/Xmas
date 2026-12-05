@@ -779,9 +779,7 @@ body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-he
   inset: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  background:
-    linear-gradient(180deg, rgba(7, 17, 24, .38), rgba(7, 17, 24, .58)),
-    url("/media/poster.jpg") center / cover no-repeat;
+  background: linear-gradient(180deg, rgba(7, 17, 24, .38), rgba(7, 17, 24, .58));
   color: #fffaf0;
   opacity: 0;
   transform: translateX(5vw) scale(.985);
