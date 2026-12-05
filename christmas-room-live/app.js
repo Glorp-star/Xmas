@@ -684,6 +684,16 @@ function showAdventSurprise(index) {
     video.setAttribute("aria-label", entry.title || "Today's Advent calendar video");
     advent.surpriseMedia.append(video);
   }
+  if (entry.spotifyTrack?.id && /^[A-Za-z0-9]{22}$/.test(entry.spotifyTrack.id)) {
+    const player = document.createElement("iframe");
+    player.src = `https://open.spotify.com/embed/track/${entry.spotifyTrack.id}?utm_source=generator`;
+    player.title = `Play ${entry.spotifyTrack.title} on Spotify`;
+    player.loading = "lazy";
+    player.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+    player.referrerPolicy = "strict-origin-when-cross-origin";
+    player.setAttribute("allowfullscreen", "");
+    advent.surpriseMedia.append(player);
+  }
   advent.surprise.showModal();
   advent.closeSurprise.focus();
 }
@@ -700,7 +710,12 @@ function renderAdventCalendar(settings) {
       title: typeof value?.title === "string" ? value.title : "",
       message: typeof value?.message === "string" ? value.message : "",
       photoSrc: typeof value?.photoSrc === "string" ? value.photoSrc : "",
-      videoSrc: typeof value?.videoSrc === "string" ? value.videoSrc : ""
+      videoSrc: typeof value?.videoSrc === "string" ? value.videoSrc : "",
+      spotifyTrack: value?.spotifyTrack &&
+        typeof value.spotifyTrack.id === "string" && /^[A-Za-z0-9]{22}$/.test(value.spotifyTrack.id) &&
+        typeof value.spotifyTrack.title === "string" && typeof value.spotifyTrack.artist === "string"
+        ? value.spotifyTrack
+        : null
     };
   });
   if (!advent.startDate) {
@@ -778,6 +793,7 @@ advent.surpriseHome.addEventListener("click", () => {
 });
 advent.surprise.addEventListener("close", () => {
   advent.surpriseMedia.querySelector("video")?.pause();
+  advent.surpriseMedia.querySelector("iframe")?.remove();
   if (!advent.room.hidden) advent.back.focus();
 });
 advent.surprise.addEventListener("click", event => {

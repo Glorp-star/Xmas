@@ -34,7 +34,7 @@ const letterExtraOutput = document.querySelector("#letter-extra-output");
 
 let photos = [];
 let letterVideos = [];
-let adventCalendar = Array.from({ length: 21 }, () => ({ title: "", message: "", photoSrc: "", videoSrc: "" }));
+let adventCalendar = Array.from({ length: 21 }, () => ({ title: "", message: "", photoSrc: "", videoSrc: "", spotifyTrack: null }));
 let voiceMessageSrc = "";
 let memoryRecorder = null;
 let memoryRecordingStream = null;
@@ -129,7 +129,16 @@ function normalizeAdventCalendar(value) {
       title: typeof day?.title === "string" ? day.title : "",
       message: typeof day?.message === "string" ? day.message : "",
       photoSrc: typeof day?.photoSrc === "string" ? day.photoSrc : "",
-      videoSrc: typeof day?.videoSrc === "string" ? day.videoSrc : ""
+      videoSrc: typeof day?.videoSrc === "string" ? day.videoSrc : "",
+      spotifyTrack: day?.spotifyTrack &&
+        typeof day.spotifyTrack.id === "string" && /^[A-Za-z0-9]{22}$/.test(day.spotifyTrack.id) &&
+        typeof day.spotifyTrack.title === "string" && typeof day.spotifyTrack.artist === "string"
+        ? {
+          id: day.spotifyTrack.id,
+          title: day.spotifyTrack.title.slice(0, 200),
+          artist: day.spotifyTrack.artist.slice(0, 200)
+        }
+        : null
     };
   });
 }
@@ -213,7 +222,107 @@ function renderAdventFields() {
     videoInput.setAttribute("aria-label", `Upload an MP4 for door ${index + 1}`);
     videoLabel.append(videoInput);
 
-    details.append(titleLabel, messageLabel, photoLabel, uploadPhotoLabel, videoLabel);
+    const spotifyField = el("div", "", "field advent-spotify-field");
+    spotifyField.append(el("span", "Spotify song (optional)", "field-head"));
+    const searchControls = el("div", "", "spotify-search-controls");
+    const searchInput = document.createElement("input");
+    searchInput.type = "search";
+    searchInput.maxLength = 120;
+    searchInput.placeholder = "Search songs or artists";
+    searchInput.setAttribute("aria-label", `Search Spotify for a song for door ${index + 1}`);
+    const searchButton = el("button", "Search Spotify", "ghost-button");
+    searchButton.type = "button";
+    searchControls.append(searchInput, searchButton);
+    const searchStatus = el("p", "", "field-hint spotify-search-status");
+    searchStatus.setAttribute("role", "status");
+    searchStatus.setAttribute("aria-live", "polite");
+    const searchResults = el("div", "", "spotify-search-results");
+    spotifyField.append(searchControls, searchStatus, searchResults);
+
+    const searchSpotify = async () => {
+      const query = searchInput.value.trim();
+      if (query.length < 2) {
+        searchStatus.textContent = "Type at least two characters to search.";
+        searchStatus.classList.add("is-error");
+        searchResults.replaceChildren();
+        return;
+      }
+
+      searchButton.disabled = true;
+      searchStatus.classList.remove("is-error");
+      searchStatus.textContent = "Searching Spotify…";
+      searchResults.replaceChildren();
+      try {
+        const response = await fetch(`/api/spotify/search?q=${encodeURIComponent(query)}`, { cache: "no-store" });
+        const responseBody = await response.text();
+        let result;
+        try {
+          result = JSON.parse(responseBody);
+        } catch {
+          result = {};
+        }
+        if (!response.ok) throw new Error(result.error || responseBody || `Spotify search failed (${response.status}).`);
+        if (!Array.isArray(result.tracks)) throw new Error("Spotify returned an invalid search response.");
+
+        const tracks = result.tracks.filter(track => track &&
+          typeof track.id === "string" && /^[A-Za-z0-9]{22}$/.test(track.id) &&
+          typeof track.title === "string" && typeof track.artist === "string");
+        if (!tracks.length) {
+          searchStatus.textContent = "No songs found. Try another title or artist.";
+          return;
+        }
+
+        searchStatus.textContent = `${tracks.length} songs found.`;
+        for (const track of tracks) {
+          const row = el("div", "", "spotify-track-result");
+          const labels = el("span", "", "spotify-track-labels");
+          labels.append(el("strong", track.title), el("span", track.artist));
+          const addTrack = el("button", "Add to door", "ghost-button");
+          addTrack.type = "button";
+          addTrack.addEventListener("click", () => {
+            day.spotifyTrack = { id: track.id, title: track.title.slice(0, 200), artist: track.artist.slice(0, 200) };
+            renderAdventFields();
+            renderPreview();
+            refreshDirty();
+            adventDaysContainer.querySelector(`[data-advent-track-remove="${index}"]`)?.focus();
+          });
+          row.append(labels, addTrack);
+          searchResults.append(row);
+        }
+      } catch (error) {
+        searchStatus.textContent = error.message || "Spotify search failed. Try again.";
+        searchStatus.classList.add("is-error");
+      } finally {
+        searchButton.disabled = false;
+      }
+    };
+    searchButton.addEventListener("click", searchSpotify);
+    searchInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        searchSpotify();
+      }
+    });
+
+    if (day.spotifyTrack) {
+      const selectedTrack = el("div", "", "advent-selected-track");
+      const selectedLabel = el("span", "", "spotify-track-labels");
+      selectedLabel.append(el("strong", day.spotifyTrack.title), el("span", `By ${day.spotifyTrack.artist}`));
+      const removeTrack = el("button", "Remove song", "ghost-button");
+      removeTrack.type = "button";
+      removeTrack.dataset.adventTrackRemove = String(index);
+      removeTrack.addEventListener("click", () => {
+        day.spotifyTrack = null;
+        renderAdventFields();
+        renderPreview();
+        refreshDirty();
+        adventDaysContainer.querySelector(`[data-index="${index}"] input[type="search"]`)?.focus();
+      });
+      selectedTrack.append(selectedLabel, removeTrack);
+      spotifyField.append(selectedTrack);
+    }
+
+    details.append(titleLabel, messageLabel, photoLabel, uploadPhotoLabel, videoLabel, spotifyField);
     if (day.videoSrc) {
       const videoStatus = el("p", `Video added: ${day.videoSrc.split("/").pop()}`, "field-hint");
       const removeVideo = el("button", "Remove video", "ghost-button");
@@ -411,6 +520,16 @@ function renderPreview() {
           video.playsInline = true;
           video.preload = "metadata";
           reveal.append(video);
+        }
+        if (day.spotifyTrack?.id && /^[A-Za-z0-9]{22}$/.test(day.spotifyTrack.id)) {
+          const player = document.createElement("iframe");
+          player.src = `https://open.spotify.com/embed/track/${day.spotifyTrack.id}?utm_source=generator`;
+          player.title = `Play ${day.spotifyTrack.title} on Spotify`;
+          player.loading = "lazy";
+          player.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+          player.referrerPolicy = "strict-origin-when-cross-origin";
+          player.setAttribute("allowfullscreen", "");
+          reveal.append(player);
         }
       });
       grid.append(door);

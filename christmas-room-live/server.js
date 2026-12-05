@@ -43,6 +43,7 @@ const ADVENT_DAYS = 21;
 const MAX_ADVENT_TITLE_LENGTH = 100;
 const MAX_ADVENT_MESSAGE_LENGTH = 1200;
 const MAX_LETTER_EXTRA_SPACE = 4000;
+const SPOTIFY_TRACK_ID = /^[A-Za-z0-9]{22}$/;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_MEMORY_AUDIO_BYTES = 3 * 1024 * 1024;
@@ -59,7 +60,7 @@ const SECURITY_HEADERS = {
   "Content-Security-Policy":
     "default-src 'self'; img-src 'self' data: https://i.ytimg.com; media-src 'self'; " +
     "script-src 'self' https://www.youtube.com; style-src 'self'; " +
-    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.tiktok.com; " +
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.tiktok.com https://open.spotify.com; " +
     "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 };
 
@@ -98,7 +99,8 @@ function defaultAdventCalendar() {
     title: "",
     message: "",
     photoSrc: "",
-    videoSrc: ""
+    videoSrc: "",
+    spotifyTrack: null
   }));
 }
 
@@ -128,6 +130,90 @@ function defaultSettings() {
     letterExtraSpace: 0,
     photos: []
   };
+}
+
+class SpotifyServiceError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+let spotifyAccessToken = "";
+let spotifyAccessTokenExpiresAt = 0;
+
+async function getSpotifyAccessToken() {
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    throw new SpotifyServiceError(
+      503,
+      "Spotify search isn't configured. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to the server environment."
+    );
+  }
+  if (spotifyAccessToken && Date.now() < spotifyAccessTokenExpiresAt - 30000) return spotifyAccessToken;
+
+  const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+  const response = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: "grant_type=client_credentials",
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) {
+    throw new SpotifyServiceError(
+      response.status === 401 || response.status === 400 ? 503 : 502,
+      response.status === 401 || response.status === 400
+        ? "Spotify rejected the app credentials. Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET."
+        : "Spotify couldn't authorize the search. Try again in a moment."
+    );
+  }
+
+  const token = await response.json();
+  const expiresIn = Number(token.expires_in);
+  if (typeof token.access_token !== "string" || !token.access_token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+    throw new SpotifyServiceError(502, "Spotify returned an invalid authorization response.");
+  }
+  spotifyAccessToken = token.access_token;
+  spotifyAccessTokenExpiresAt = Date.now() + expiresIn * 1000;
+  return spotifyAccessToken;
+}
+
+async function searchSpotifyTracks(query) {
+  const token = await getSpotifyAccessToken();
+  const url = new URL("https://api.spotify.com/v1/search");
+  url.searchParams.set("q", query);
+  url.searchParams.set("type", "track");
+  url.searchParams.set("limit", "8");
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (response.status === 429) {
+    throw new SpotifyServiceError(503, "Spotify is limiting searches right now. Wait a moment and try again.");
+  }
+  if (!response.ok) {
+    throw new SpotifyServiceError(502, "Spotify couldn't return search results. Try again in a moment.");
+  }
+
+  const result = await response.json();
+  const items = Array.isArray(result.tracks?.items) ? result.tracks.items : [];
+  return items
+    .filter(track => track && typeof track.id === "string" && SPOTIFY_TRACK_ID.test(track.id) &&
+      typeof track.name === "string" && Array.isArray(track.artists))
+    .map(track => ({
+      id: track.id,
+      title: track.name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 200),
+      artist: track.artists
+        .map(artist => typeof artist?.name === "string" ? artist.name.replace(/[\u0000-\u001f\u007f]/g, "").trim() : "")
+        .filter(Boolean)
+        .join(", ")
+        .slice(0, 200) || "Unknown artist"
+    }))
+    .filter(track => track.title);
 }
 
 /* ---------- storage: MongoDB when MONGODB_URI is set, otherwise files in ./data ---------- */
@@ -532,7 +618,22 @@ function parseAdventCalendar(value, photos) {
     if (photoSrc && videoSrc) {
       throw new SettingsValidationError(`Advent day ${index + 1} can have a photo or a video, not both.`);
     }
-    return { title: title.trim(), message: message.trim(), photoSrc, videoSrc };
+    const spotifyValue = day.spotifyTrack === undefined ? null : day.spotifyTrack;
+    let spotifyTrack = null;
+    if (spotifyValue !== null) {
+      if (!spotifyValue || typeof spotifyValue !== "object" || Array.isArray(spotifyValue) ||
+          typeof spotifyValue.id !== "string" || !SPOTIFY_TRACK_ID.test(spotifyValue.id) ||
+          typeof spotifyValue.title !== "string" || typeof spotifyValue.artist !== "string") {
+        throw new SettingsValidationError(`The Spotify song for Advent day ${index + 1} is not valid.`);
+      }
+      const spotifyTitle = spotifyValue.title.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+      const spotifyArtist = spotifyValue.artist.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+      if (!spotifyTitle || spotifyTitle.length > 200 || !spotifyArtist || spotifyArtist.length > 200) {
+        throw new SettingsValidationError(`The Spotify song for Advent day ${index + 1} is not valid.`);
+      }
+      spotifyTrack = { id: spotifyValue.id, title: spotifyTitle, artist: spotifyArtist };
+    }
+    return { title: title.trim(), message: message.trim(), photoSrc, videoSrc, spotifyTrack };
   });
 }
 
@@ -873,6 +974,26 @@ const server = http.createServer(async (request, response) => {
 
   if (pathname === "/favicon.svg" || pathname === "/favicon.ico") {
     send(response, 200, FAVICON, "image/svg+xml", { "Cache-Control": "public, max-age=86400" });
+    return;
+  }
+
+  if (pathname === "/api/spotify/search" && request.method === "GET") {
+    if (!protectAdmin(request, response)) return;
+    const query = new URL(request.url, "http://localhost").searchParams.get("q")?.trim() || "";
+    if (query.length < 2 || query.length > 120) {
+      sendJson(response, 400, { error: "Enter between 2 and 120 characters to search Spotify." });
+      return;
+    }
+    try {
+      sendJson(response, 200, { tracks: await searchSpotifyTracks(query) });
+    } catch (error) {
+      console.error("Spotify search failed:", error);
+      sendJson(
+        response,
+        error instanceof SpotifyServiceError ? error.status : 502,
+        { error: error instanceof SpotifyServiceError ? error.message : "Spotify couldn't be reached. Try again in a moment." }
+      );
+    }
     return;
   }
 

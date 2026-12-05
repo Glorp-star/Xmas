@@ -39,7 +39,9 @@ During the final seven days, Santa’s sleigh travels from the North Pole to you
 arrives, the envelope lands and opens to reveal the letter.
 The countdown also has a side-mounted Advent button. Open it for a full-screen calendar with
 21 date-numbered doors; one unlocks each day in the visitor’s local time zone. Set the first day
-in `/dev`, then add a note and an optional photo or MP4 to each door. The default calendar runs
+in `/dev`, then add a note, photo, MP4, or Spotify song to each door. Use **Search Spotify** in
+a door’s settings to find and add a track. The public calendar uses Spotify’s official player;
+listening is subject to Spotify’s account and playback requirements. The default calendar runs
 from December 4 through Christmas Eve.
 Add an optional Starbucks card number and PIN in /dev to show a scratch-to-reveal card below
 the letter videos. Each value has its own scratch area. The reveal is a fun interaction, not
@@ -82,8 +84,15 @@ Render restarts). Set `MONGODB_URI` and the server saves to MongoDB instead of f
 Free Render sleeps after ~15 minutes of no visitors, so the first visit can take up to a minute.
 A free uptime pinger aimed at `/healthz` every 5 to 10 minutes keeps it awake.
 
+Spotify search requires an app created in the Spotify Developer Dashboard. Set its
+`SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` in the server environment; the project uses
+server-to-server search, so it does not need a visitor sign-in or redirect URL. Keep the
+credentials on the server; they are never sent to the browser. Add them to the host’s
+environment settings when deploying.
+
 Environment variables: `MONGODB_URI`, `MONGODB_DB` (default `christmas-room`), `DEV_USER`,
-`DEV_PASSWORD`, `PORT`, `DATA_DIR` (only used without MongoDB).
+`DEV_PASSWORD`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `PORT`, `DATA_DIR` (only used
+without MongoDB).
 
 ## Background video
 
