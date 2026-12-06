@@ -128,6 +128,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(appScript, /createCustomAudioPlayer/);
   assert.match(appScript, /video\.preload = "none"/);
   assert.match(appScript, /visibilitychange/);
+  assert.match(appScript, /holder\.classList\.add\("is-static", "is-video-loading"\)/);
+  assert.match(appScript, /holder\.classList\.remove\("is-video-loading", "is-static"\)/);
   assert.doesNotMatch(appScript, /audius/i);
 
   const devScriptResponse = await fetch(`${baseUrl}/dev.js`);
@@ -142,6 +144,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(letterStyles, /\.letter-tiktok\s*\{[^}]*position:\s*relative/);
   assert.match(letterStyles, /\.letter-video-poster\s*\{/);
   assert.match(letterStyles, /font-family:\s*"Allura"/);
+  assert.match(letterStyles, /\.video-bg\.is-video-loading #yt-player\s*\{\s*opacity:\s*0;/);
 
   const adminStylesResponse = await fetch(`${baseUrl}/styles.css`);
   assert.equal(adminStylesResponse.status, 200);

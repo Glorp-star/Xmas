@@ -463,8 +463,9 @@ body.home.is-final-countdown .page-shell { visibility: hidden; }
 .background-video-toggle[hidden] { display: none; }
 #yt-player {
   position: absolute; top: 50%; left: 50%; border: 0; pointer-events: none;
-  width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); transform: translate(-50%, -50%);
+  width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); transform: translate(-50%, -50%); transition: opacity .35s ease;
 }
+.video-bg.is-video-loading #yt-player { opacity: 0; }
 .video-veil {
   position: fixed; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(180deg, rgba(6, 15, 26, .62) 0%, rgba(6, 15, 26, .38) 45%, rgba(6, 15, 26, .7) 100%);

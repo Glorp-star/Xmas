@@ -255,6 +255,9 @@ function startVideo(value) {
   const id = youtubeId(value || "");
   if (!id) return;
 
+  const holder = $("#video-bg");
+  holder.classList.add("is-static", "is-video-loading");
+
   const script = document.createElement("script");
   script.src = "https://www.youtube.com/iframe_api";
   script.onerror = () => {};
@@ -268,11 +271,19 @@ function startVideo(value) {
       events: {
         onReady: event => { event.target.mute(); event.target.playVideo(); },
         onStateChange: event => {
-          if (event.data === window.YT.PlayerState.PLAYING) document.body.classList.add("has-video");
-          if (event.data === window.YT.PlayerState.ENDED) event.target.playVideo();
+          if (event.data === window.YT.PlayerState.PLAYING) {
+            holder.classList.remove("is-video-loading", "is-static");
+            document.body.classList.add("has-video");
+          }
+          if (event.data === window.YT.PlayerState.ENDED) {
+            holder.classList.add("is-video-loading", "is-static");
+            event.target.playVideo();
+          }
         },
-        // If the video can't be embedded, the painted night scene stays.
-        onError: () => { document.body.classList.remove("has-video"); $("#video-bg").hidden = true; }
+        onError: () => {
+          document.body.classList.remove("has-video");
+          holder.classList.add("is-video-loading", "is-static");
+        }
       }
     });
   };
