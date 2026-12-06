@@ -88,6 +88,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="delivery-sleigh"/);
   assert.match(indexHtml, /id="gift-card-container"/);
   assert.match(indexHtml, /id="memory-ornament-container"/);
+  assert.match(indexHtml, /id="background-video-toggle"/);
   assert.match(indexHtml, /id="advent-launcher"/);
   assert.match(indexHtml, /id="advent-room"/);
   assert.match(indexHtml, /id="advent-surprise"/);
@@ -125,6 +126,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(appScript, /open\.spotify\.com\/embed\/track/);
   assert.match(appScript, /advent-audio/);
   assert.match(appScript, /createCustomAudioPlayer/);
+  assert.match(appScript, /video\.preload = "none"/);
+  assert.match(appScript, /visibilitychange/);
   assert.doesNotMatch(appScript, /audius/i);
 
   const devScriptResponse = await fetch(`${baseUrl}/dev.js`);
@@ -166,6 +169,12 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const songResponse = await fetch(`${baseUrl}/media/music/Jingle%20Bells_spotdown.org.mp3`, { method: "HEAD" });
   assert.equal(songResponse.status, 200);
   assert.match(songResponse.headers.get("content-type"), /audio\/mpeg/);
+
+  const backgroundVideoResponse = await fetch(`${baseUrl}/media/bg.mp4`, { method: "HEAD" });
+  assert.equal(backgroundVideoResponse.status, 200);
+  assert.match(backgroundVideoResponse.headers.get("content-type"), /video\/mp4/);
+  const backgroundVideoSize = Number(backgroundVideoResponse.headers.get("content-length"));
+  assert.ok(backgroundVideoSize > 0 && backgroundVideoSize <= 4 * 1024 * 1024);
 
   const initialResponse = await fetch(`${baseUrl}/api/settings`);
   assert.equal(initialResponse.status, 200);

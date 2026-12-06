@@ -152,7 +152,7 @@ const sky = (() => {
   return { burst };
 })();
 
-/* ---------- background video (YouTube, muted, looping) ---------- */
+/* ---------- background video (local playback is opt-in; YouTube is external) ---------- */
 
 function shouldUseStaticBackdrop() {
   const connection = navigator.connection;
@@ -163,6 +163,63 @@ function shouldUseStaticBackdrop() {
 function showStaticBackdrop() {
   $("#video-bg").classList.add("is-static");
 }
+
+const backgroundVideoToggle = $("#background-video-toggle");
+let localBackgroundVideo = null;
+
+function updateBackgroundVideoToggle() {
+  const isPlaying = Boolean(localBackgroundVideo && !localBackgroundVideo.paused);
+  backgroundVideoToggle.textContent = isPlaying ? "Pause background video" : "Play background video";
+  backgroundVideoToggle.setAttribute("aria-pressed", String(isPlaying));
+}
+
+function prepareLocalVideo() {
+  showStaticBackdrop();
+  if (!shouldUseStaticBackdrop()) backgroundVideoToggle.hidden = false;
+}
+
+function toggleLocalVideo() {
+  if (!localBackgroundVideo) {
+    const holder = $("#video-bg");
+    const video = document.createElement("video");
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = "none";
+    video.poster = "/media/poster.jpg";
+    video.setAttribute("aria-hidden", "true");
+    video.addEventListener("loadeddata", () => document.body.classList.add("has-video"), { once: true });
+    video.addEventListener("error", () => {
+      document.body.classList.remove("has-video");
+      video.remove();
+      localBackgroundVideo = null;
+      showStaticBackdrop();
+      updateBackgroundVideoToggle();
+    }, { once: true });
+    video.src = "/media/bg.mp4";
+    holder.classList.remove("is-static");
+    holder.replaceChildren(video);
+    localBackgroundVideo = video;
+  }
+
+  if (localBackgroundVideo.paused) {
+    localBackgroundVideo.play().then(updateBackgroundVideoToggle, error => {
+      console.error("Could not play the background video:", error);
+      updateBackgroundVideoToggle();
+    });
+  } else {
+    localBackgroundVideo.pause();
+    updateBackgroundVideoToggle();
+  }
+}
+
+backgroundVideoToggle.addEventListener("click", toggleLocalVideo);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && localBackgroundVideo && !localBackgroundVideo.paused) {
+    localBackgroundVideo.pause();
+    updateBackgroundVideoToggle();
+  }
+});
 
 function youtubeId(value) {
   try {
@@ -183,23 +240,7 @@ function startLocalVideo() {
     showStaticBackdrop();
     return;
   }
-  const holder = $("#video-bg");
-  const video = document.createElement("video");
-  video.muted = true;
-  video.loop = true;
-  video.playsInline = true;
-  video.preload = "auto";
-  video.poster = "/media/poster.jpg";
-  video.setAttribute("aria-hidden", "true");
-  video.addEventListener("loadeddata", () => document.body.classList.add("has-video"), { once: true });
-  video.addEventListener("error", () => {
-    document.body.classList.remove("has-video");
-    holder.hidden = true;
-  }, { once: true });
-  video.src = "/media/bg.mp4";
-  holder.replaceChildren(video);
-  // Visitors who prefer reduced motion get the still frame instead of moving video.
-  if (!reducedMotion.matches) video.play().catch(() => {});
+  prepareLocalVideo();
 }
 
 function startVideo(value) {

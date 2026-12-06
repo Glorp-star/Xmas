@@ -93,11 +93,13 @@ Environment variables: `MONGODB_URI`, `MONGODB_DB` (default `christmas-room`), `
 
 ## Background video
 
-The page plays `media/bg.mp4` (a muted 1080p loop) with `media/poster.jpg` as its still frame.
-To swap in another clip, shrink it first so it loads fast, for example:
+The page shows `media/poster.jpg` first. On desktop, visitors can choose **Play background video**
+to download and loop `media/bg.mp4`; it pauses when they switch away from the tab. Small screens,
+reduced-motion settings, and data-saver connections keep the still image. The bundled 62-second
+background is 720p and about 3.2 MB. To swap in another clip, shrink it first, for example:
 
 ```
-ffmpeg -i your_clip.mp4 -an -vf scale=1920:-2 -c:v libx264 -crf 27 -movflags +faststart media/bg.mp4
+ffmpeg -i your_clip.mp4 -an -vf "scale=1280:-2,fps=24" -c:v libx264 -preset slow -crf 31 -movflags +faststart media/bg.mp4
 ```
 
 The mini-player streams the MP3 tracks in `media/music/`; `music.json` stores their titles and

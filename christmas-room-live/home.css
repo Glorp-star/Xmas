@@ -457,6 +457,10 @@ body.home.is-final-countdown .page-shell { visibility: hidden; }
 /* ---------- video background ---------- */
 .video-bg { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .video-bg.is-static { background: url("/media/poster.jpg") center / cover no-repeat; }
+.background-video-toggle { position: fixed; z-index: 6; bottom: 18px; left: clamp(16px, 3vw, 36px); min-height: 40px; padding: 0 14px; border: 1px solid rgba(220, 244, 241, .25); border-radius: 999px; background: rgba(8, 24, 35, .68); color: #fffaf0; cursor: pointer; font: inherit; font-size: 12px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.background-video-toggle:hover { border-color: rgba(243, 217, 150, .64); color: #f3d996; }
+.background-video-toggle:focus-visible { outline: 3px solid #fff0bd; outline-offset: 3px; }
+.background-video-toggle[hidden] { display: none; }
 #yt-player {
   position: absolute; top: 50%; left: 50%; border: 0; pointer-events: none;
   width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); transform: translate(-50%, -50%);
