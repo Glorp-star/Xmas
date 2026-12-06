@@ -752,25 +752,97 @@ body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-he
   z-index: 8;
   top: 50%;
   right: clamp(14px, 3vw, 36px);
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 54px;
-  padding: 9px 16px 9px 11px;
-  border: 1px solid rgba(243, 217, 150, .58);
-  border-radius: 999px;
-  background: linear-gradient(145deg, rgba(24, 67, 66, .96), rgba(11, 35, 48, .96));
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset, 0 12px 32px rgba(0, 0, 0, .34), 0 0 26px rgba(243, 217, 150, .12);
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  width: 112px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #f3d996;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
   transform: translateY(-50%);
-  transition: transform .36s cubic-bezier(.2, .8, .2, 1), opacity .24s ease, box-shadow .2s ease;
+  transition: transform .36s cubic-bezier(.2, .8, .2, 1), opacity .24s ease;
 }
-.advent-launcher svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
-.advent-launcher:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, .2) inset, 0 16px 38px rgba(0, 0, 0, .4), 0 0 32px rgba(243, 217, 150, .22); }
+.advent-launcher-cover {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 8px 8px;
+  border: 1px solid rgba(243, 217, 150, .72);
+  border-radius: 12px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .1), transparent 42%),
+    linear-gradient(155deg, #205d4b, #123b3b 62%, #102d39);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 12px 28px rgba(0, 0, 0, .38), 0 0 24px rgba(243, 217, 150, .12);
+  transform-origin: center bottom;
+  transition: transform .24s ease, box-shadow .24s ease;
+  animation: advent-calendar-arrive .7s cubic-bezier(.2, .8, .2, 1) both;
+}
+.advent-launcher-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff1c8;
+  font-family: var(--display);
+  font-size: 15px;
+  line-height: 1;
+}
+.advent-launcher-star { color: #f3d996; font-family: inherit; font-size: 12px; }
+.advent-launcher-doors {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  perspective: 180px;
+}
+.advent-launcher-doors > span {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1.35;
+  border: 1px solid rgba(255, 241, 200, .38);
+  border-radius: 3px;
+  background: linear-gradient(145deg, #a23d3d, #692a35);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 2px 3px rgba(0, 0, 0, .2);
+  color: #fff4d8;
+  font-family: var(--display);
+  font-size: 9px;
+  line-height: 1;
+  transform-origin: left center;
+}
+.advent-launcher-doors > span:nth-child(3n + 2) { background: linear-gradient(145deg, #4b8260, #285340); }
+.advent-launcher-doors > span:nth-child(5n) { background: linear-gradient(145deg, #b18b4b, #775631); }
+.advent-launcher-doors > span:last-child {
+  border-color: rgba(255, 239, 177, .86);
+  background: linear-gradient(145deg, #d2a44e, #936332);
+  color: #fff8df;
+  animation: advent-calendar-door 5s 1.4s ease-in-out infinite;
+}
+.advent-launcher-label {
+  color: #fff1c8;
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .65);
+}
+.advent-launcher:hover .advent-launcher-cover,
+.advent-launcher:focus-visible .advent-launcher-cover {
+  transform: translateY(-4px) rotate(2deg);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 18px 34px rgba(0, 0, 0, .44), 0 0 32px rgba(243, 217, 150, .28);
+}
+.advent-launcher:hover .advent-launcher-doors > span:last-child,
+.advent-launcher:focus-visible .advent-launcher-doors > span:last-child { animation-duration: 1.4s; }
+@keyframes advent-calendar-arrive {
+  from { opacity: 0; transform: translateY(10px) scale(.92) rotate(3deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes advent-calendar-door {
+  0%, 74%, 100% { transform: rotateY(0); }
+  82%, 92% { transform: rotateY(-65deg); }
+}
 .advent-launcher:focus-visible, .advent-back:focus-visible, .advent-door:focus-visible, .advent-surprise-close:focus-visible, .advent-surprise-home:focus-visible {
   outline: 3px solid #fff0bd;
   outline-offset: 4px;
@@ -903,7 +975,12 @@ body.is-advent-open { overflow: hidden; }
   .advent-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1.5vw, 8px); }
   .advent-door:nth-child(21) { grid-column: auto; }
   .advent-door-number { font-size: clamp(18px, 6vw, 28px); }
-  .advent-launcher { top: auto; right: 16px; bottom: 18px; min-height: 48px; transform: none; }
+  .advent-launcher { top: auto; right: 14px; bottom: 10px; width: 90px; transform: none; }
+  .advent-launcher-cover { gap: 5px; padding: 7px 6px 6px; border-radius: 10px; }
+  .advent-launcher-heading { font-size: 13px; }
+  .advent-launcher-doors { gap: 2px; }
+  .advent-launcher-doors > span { font-size: 8px; }
+  .advent-launcher-label { font-size: 10px; }
   .advent-launcher.is-traveling { transform: translate(var(--travel-x), var(--travel-y)) scale(5); }
   .advent-surprise { max-height: 88dvh; }
 }
@@ -922,5 +999,6 @@ body.is-advent-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .advent-launcher, .advent-room, .advent-door { transition: none; }
+  .advent-launcher-cover, .advent-launcher-doors > span:last-child { animation: none; transition: none; }
   .advent-surprise { animation: none; }
 }

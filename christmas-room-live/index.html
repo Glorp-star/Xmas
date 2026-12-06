@@ -21,12 +21,19 @@
     <audio id="christmas-song" src="/media/music/Jingle%20Bells_spotdown.org.mp3" preload="none" loop aria-hidden="true"></audio>
     <div class="video-bg" id="video-bg" aria-hidden="true"><div id="yt-player"></div></div>
     <div class="video-veil" aria-hidden="true"></div>
-    <button class="advent-launcher" id="advent-launcher" type="button" aria-controls="advent-room" aria-expanded="false">
-      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-        <path d="M5 13h22v15H5zM3 9h26v5H3zM16 9v19"/>
-        <path d="M16 9C10 9 8 7 9 4c1-3 7 0 7 5Zm0 0c6 0 8-2 7-5-1-3-7 0-7 5Z"/>
-      </svg>
-      <span>Advent</span>
+    <button class="advent-launcher" id="advent-launcher" type="button" aria-label="Open the Advent calendar" aria-controls="advent-room" aria-expanded="false">
+      <span class="advent-launcher-cover" aria-hidden="true">
+        <span class="advent-launcher-heading"><span>December</span><span class="advent-launcher-star">✦</span></span>
+        <span class="advent-launcher-doors">
+          <span>1</span><span>2</span><span>3</span><span>4</span>
+          <span>5</span><span>6</span><span>7</span><span>8</span>
+          <span>9</span><span>10</span><span>11</span><span>12</span>
+          <span>13</span><span>14</span><span>15</span><span>16</span>
+          <span>17</span><span>18</span><span>19</span><span>20</span>
+          <span>21</span><span>22</span><span>23</span><span>24</span>
+        </span>
+      </span>
+      <span class="advent-launcher-label">Open calendar</span>
     </button>
 
     <div class="photo-layer" id="photo-layer" aria-hidden="true"></div>
