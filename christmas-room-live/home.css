@@ -763,7 +763,7 @@ body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-he
   cursor: pointer;
   font: inherit;
   transform: translateY(-50%);
-  transition: transform .36s cubic-bezier(.2, .8, .2, 1), opacity .24s ease;
+  transition: transform .76s cubic-bezier(.2, .8, .2, 1), opacity .55s ease;
 }
 .advent-launcher-cover {
   position: relative;
@@ -779,8 +779,8 @@ body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-he
     linear-gradient(155deg, #205d4b, #123b3b 62%, #102d39);
   box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 12px 28px rgba(0, 0, 0, .38), 0 0 24px rgba(243, 217, 150, .12);
   transform-origin: center bottom;
-  transition: transform .24s ease, box-shadow .24s ease;
-  animation: advent-calendar-arrive .7s cubic-bezier(.2, .8, .2, 1);
+  transition: transform .58s cubic-bezier(.2, .8, .2, 1), box-shadow .58s ease;
+  animation: advent-calendar-arrive 1.25s cubic-bezier(.2, .8, .2, 1);
 }
 .advent-launcher-heading {
   display: flex;
@@ -820,7 +820,7 @@ body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-he
   border-color: rgba(255, 239, 177, .86);
   background: linear-gradient(145deg, #d2a44e, #936332);
   color: #fff8df;
-  animation: advent-calendar-door 5s 1.4s ease-in-out infinite;
+  animation: advent-calendar-door 10s 2s ease-in-out infinite;
 }
 .advent-launcher-label {
   color: #fff1c8;
@@ -830,19 +830,19 @@ body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-he
 }
 .advent-launcher:hover .advent-launcher-cover,
 .advent-launcher:focus-visible .advent-launcher-cover {
-  transform: translateY(-4px) rotate(2deg);
+  transform: translateY(-6px) rotate(2deg);
   box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 18px 34px rgba(0, 0, 0, .44), 0 0 32px rgba(243, 217, 150, .28);
 }
-.advent-launcher:hover .advent-launcher-doors > span:last-child,
-.advent-launcher:focus-visible .advent-launcher-doors > span:last-child { animation-duration: 1.4s; }
 @keyframes advent-calendar-arrive {
-  from { opacity: 0; transform: translateY(10px) scale(.92) rotate(3deg); }
+  from { opacity: 0; transform: translateY(18px) scale(.88) rotate(6deg); }
   to { opacity: 1; transform: none; }
 }
 @keyframes advent-calendar-door {
-  0%, 74%, 100% { transform: rotateY(0); }
-  82%, 92% { transform: rotateY(-65deg); }
+  0%, 70%, 100% { transform: rotateY(0); }
+  80%, 90% { transform: rotateY(-85deg); }
 }
+.home.has-advent-calendar:not(.is-christmas):not(.is-final-countdown) .advent-launcher { display: grid; }
+.advent-launcher { display: none; }
 .advent-launcher:focus-visible, .advent-back:focus-visible, .advent-door:focus-visible, .advent-surprise-close:focus-visible, .advent-surprise-home:focus-visible {
   outline: 3px solid #fff0bd;
   outline-offset: 4px;
@@ -863,7 +863,7 @@ body.home:not(.is-christmas) .page-shell { height: 100vh; height: 100dvh; min-he
   color: #fffaf0;
   opacity: 0;
   transform: translateX(5vw) scale(.985);
-  transition: opacity .32s ease, transform .38s cubic-bezier(.2, .8, .2, 1);
+  transition: opacity .72s ease, transform .76s cubic-bezier(.2, .8, .2, 1);
 }
 .advent-room.is-open { opacity: 1; transform: none; }
 body.is-advent-open .video-veil { opacity: .45; }
@@ -910,7 +910,7 @@ body.is-advent-open { overflow: hidden; }
   box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 12px 24px rgba(0, 0, 0, .24);
   color: #fff5d8;
   cursor: pointer;
-  transition: transform .18s ease, filter .2s ease, opacity .2s ease;
+  transition: transform .52s cubic-bezier(.2, .8, .2, 1), filter .3s ease, opacity .3s ease;
 }
 .advent-door:nth-child(3n + 2) { background: linear-gradient(145deg, rgba(49, 104, 75, .96), rgba(24, 63, 54, .98)); }
 .advent-door:nth-child(4n) { background: linear-gradient(145deg, rgba(185, 133, 57, .96), rgba(112, 72, 39, .98)); }

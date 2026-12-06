@@ -666,6 +666,9 @@ const advent = {
   days: []
 };
 
+const ADVENT_ROOM_TRANSITION_MS = 760;
+const ADVENT_DOOR_TRANSITION_MS = 520;
+
 function addCalendarDays(value, days) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return "";
   const date = new Date(`${value}T00:00:00Z`);
@@ -819,7 +822,7 @@ function renderAdventCalendar(settings) {
       window.setTimeout(() => {
         button.classList.remove("is-opening");
         if (advent.room.classList.contains("is-open")) showAdventSurprise(index);
-      }, reducedMotion.matches ? 0 : 360);
+      }, reducedMotion.matches ? 0 : ADVENT_DOOR_TRANSITION_MS);
     });
     advent.doors.push({ button, date, index });
     advent.grid.append(button);
@@ -842,7 +845,7 @@ function openAdventRoom() {
       advent.launcher.style.removeProperty("--travel-x");
       advent.launcher.style.removeProperty("--travel-y");
       advent.back.focus();
-    }, reducedMotion.matches ? 0 : 360);
+    }, reducedMotion.matches ? 0 : ADVENT_ROOM_TRANSITION_MS);
   }
 }
 
@@ -854,7 +857,7 @@ function closeAdventRoom() {
   window.setTimeout(() => {
     advent.room.hidden = true;
     advent.launcher.focus();
-  }, reducedMotion.matches ? 0 : 360);
+  }, reducedMotion.matches ? 0 : ADVENT_ROOM_TRANSITION_MS);
 }
 
 advent.launcher.addEventListener("click", openAdventRoom);
