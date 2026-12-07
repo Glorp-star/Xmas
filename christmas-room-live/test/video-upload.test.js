@@ -48,7 +48,11 @@ before(async () => {
   fs.mkdirSync(dataDirectory);
   fs.writeFileSync(
     path.join(dataDirectory, "site-settings.json"),
-    JSON.stringify({ tiktoks: [legacyTikTokId] })
+    JSON.stringify({
+      tiktoks: [legacyTikTokId],
+      giftCardCode: "OLD-CARD-NUMBER",
+      giftCardPin: "OLD-CARD-PIN"
+    })
   );
 
   const port = await findAvailablePort();
@@ -86,14 +90,14 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="delivery-tracker"/);
   assert.match(indexHtml, /id="delivery-route"/);
   assert.match(indexHtml, /id="delivery-sleigh"/);
-  assert.match(indexHtml, /id="gift-card-container"/);
+  assert.match(indexHtml, /id="present-container"/);
   assert.match(indexHtml, /id="memory-ornament-container"/);
   assert.match(indexHtml, /id="background-video-toggle"/);
   assert.match(indexHtml, /id="advent-launcher"/);
   assert.match(indexHtml, /id="advent-room"/);
   assert.match(indexHtml, /id="advent-surprise"/);
   assert.match(indexHtml, /id="advent-surprise-home"/);
-  assert.match(indexHtml, /src="\/gift-card\.js"/);
+  assert.match(indexHtml, /src="\/present\.js"/);
   assert.match(indexHtml, /src="\/memory-ornament\.js"/);
   assert.match(indexHtml, /src="\/audio-player\.js"/);
   assert.doesNotMatch(indexHtml, /id="share-button"/);
@@ -155,19 +159,21 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(letterFontResponse.headers.get("content-type"), /font\/ttf/);
   assert.ok((await letterFontResponse.arrayBuffer()).byteLength > 0);
 
-  const giftCardScriptResponse = await fetch(`${baseUrl}/gift-card.js`);
-  assert.equal(giftCardScriptResponse.status, 200);
-  assert.match(giftCardScriptResponse.headers.get("content-type"), /javascript/);
-  assert.match(await giftCardScriptResponse.text(), /RUB TO REVEAL/);
+  const presentScriptResponse = await fetch(`${baseUrl}/present.js`);
+  assert.equal(presentScriptResponse.status, 200);
+  assert.match(presentScriptResponse.headers.get("content-type"), /javascript/);
+  const presentScript = await presentScriptResponse.text();
+  assert.match(presentScript, /createPresentPreview/);
+  assert.doesNotMatch(presentScript, /rotateY|scratch|dialog/i);
 
   const memoryOrnamentScriptResponse = await fetch(`${baseUrl}/memory-ornament.js`);
   assert.equal(memoryOrnamentScriptResponse.status, 200);
   assert.match(memoryOrnamentScriptResponse.headers.get("content-type"), /javascript/);
   assert.match(await memoryOrnamentScriptResponse.text(), /createMemoryOrnament/);
 
-  const giftCardImageResponse = await fetch(`${baseUrl}/media/starbucks-gift-card.webp`, { method: "HEAD" });
-  assert.equal(giftCardImageResponse.status, 200);
-  assert.match(giftCardImageResponse.headers.get("content-type"), /image\/webp/);
+  const presentImageResponse = await fetch(`${baseUrl}/media/present-snapchat.webp`, { method: "HEAD" });
+  assert.equal(presentImageResponse.status, 200);
+  assert.match(presentImageResponse.headers.get("content-type"), /image\/webp/);
 
   const songResponse = await fetch(`${baseUrl}/media/music/Jingle%20Bells_spotdown.org.mp3`, { method: "HEAD" });
   assert.equal(songResponse.status, 200);
@@ -182,8 +188,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const initialResponse = await fetch(`${baseUrl}/api/settings`);
   assert.equal(initialResponse.status, 200);
   const initialSettings = await initialResponse.json();
-  assert.equal(initialSettings.giftCardCode, "");
-  assert.equal(initialSettings.giftCardPin, "");
+  assert.equal(initialSettings.presentText, "");
+  assert.equal(initialSettings.giftCardCode, undefined);
+  assert.equal(initialSettings.giftCardPin, undefined);
   assert.equal(initialSettings.memoryNote, "A little memory is waiting inside.");
   assert.equal(initialSettings.signatureClosing, "Love,");
   assert.equal(initialSettings.signatureName, "Santa Claus");
@@ -300,8 +307,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
     ...initialSettings,
     photos: [{ src: uploadedPhoto.src, name: uploadedPhoto.name, page: "advent", x: 50, y: 50, w: 25, rot: 0 }],
     adventTracks: [uploadedAdventTrack],
-    giftCardCode: "TEST-GIFT-CODE-123",
-    giftCardPin: "00427626",
+    presentText: "A little surprise, just for you.",
+    giftCardCode: "LEGACY-CARD-CODE",
+    giftCardPin: "LEGACY-PIN",
     memoryNote: "A favorite Christmas morning.",
     signatureClosing: "Warm wishes,",
     signatureName: "Maya",
@@ -339,8 +347,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
 
   const savedSettingsResponse = await fetch(`${baseUrl}/api/settings`);
   const savedSettings = await savedSettingsResponse.json();
-  assert.equal(savedSettings.giftCardCode, "TEST-GIFT-CODE-123");
-  assert.equal(savedSettings.giftCardPin, "00427626");
+  assert.equal(savedSettings.presentText, "A little surprise, just for you.");
+  assert.equal(savedSettings.giftCardCode, undefined);
+  assert.equal(savedSettings.giftCardPin, undefined);
   assert.equal(savedSettings.memoryNote, "A favorite Christmas morning.");
   assert.equal(savedSettings.signatureClosing, "Warm wishes,");
   assert.equal(savedSettings.signatureName, "Maya");
@@ -403,15 +412,15 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   });
   assert.equal(invalidAdventTrackResponse.status, 400);
 
-  const invalidPinResponse = await fetch(`${baseUrl}/api/settings`, {
+  const invalidPresentTextResponse = await fetch(`${baseUrl}/api/settings`, {
     method: "POST",
     headers: {
       Authorization: authorization,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({ ...savedSettings, giftCardPin: "1".repeat(33) })
+    body: JSON.stringify({ ...savedSettings, presentText: "x".repeat(1001) })
   });
-  assert.equal(invalidPinResponse.status, 400);
+  assert.equal(invalidPresentTextResponse.status, 400);
 });
 
 test("static export includes referenced uploaded MP4s", () => {
@@ -458,10 +467,10 @@ test("static export includes referenced uploaded MP4s", () => {
     for (const file of ["server.js", "export.js"]) {
       fs.copyFileSync(path.join(__dirname, "..", file), path.join(exportDirectory, file));
     }
-    for (const file of ["index.html", "styles.css", "home.css", "gift-card.js", "memory-ornament.js", "letter-video-player.js", "audio-player.js", "app.js"]) {
+    for (const file of ["index.html", "styles.css", "home.css", "present.js", "memory-ornament.js", "letter-video-player.js", "audio-player.js", "app.js"]) {
       fs.writeFileSync(path.join(exportDirectory, file), "");
     }
-    for (const file of ["bg.mp4", "poster.jpg", "starbucks-gift-card.webp"]) {
+    for (const file of ["bg.mp4", "poster.jpg", "present-snapchat.webp"]) {
       fs.writeFileSync(path.join(exportDirectory, "media", file), "");
     }
     fs.writeFileSync(path.join(musicDirectory, "Jingle Bells_spotdown.org.mp3"), "test song bytes");
@@ -497,13 +506,13 @@ test("static export includes referenced uploaded MP4s", () => {
       fs.readFileSync(path.join(exportDirectory, "dist", "advent-audio", adventTrackName)),
       adventTrackBytes
     );
-    assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "gift-card.js")), true);
+    assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "present.js")), true);
     assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "memory-ornament.js")), true);
     assert.deepEqual(
       fs.readFileSync(path.join(exportDirectory, "dist", "fonts", "Allura-Regular.ttf")),
       fontBytes
     );
-    assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "media", "starbucks-gift-card.webp")), true);
+    assert.equal(fs.existsSync(path.join(exportDirectory, "dist", "media", "present-snapchat.webp")), true);
     assert.equal(
       fs.readFileSync(path.join(exportDirectory, "dist", "media", "music", "Jingle Bells_spotdown.org.mp3"), "utf8"),
       "test song bytes"

@@ -572,8 +572,7 @@ function renderPreview() {
       embeds.append(wrapper);
     }
     paper.append(embeds);
-    const giftCard = window.createGiftCardPreview(values.giftCardCode, values.giftCardPin);
-    if (giftCard) paper.append(giftCard);
+    paper.append(window.createPresentPreview(values.presentText));
     if (values.buttonLabel && values.buttonUrl) paper.append(el("span", values.buttonLabel, "holiday-link"));
 
     const footer = el("div", "", "letter-foot");

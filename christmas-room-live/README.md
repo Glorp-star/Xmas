@@ -43,12 +43,11 @@ in `/dev`, then add a note, photo, MP4, or song to each door. Upload up to 21 MP
 or WebM audio files in the Advent music library, then choose a track for each door; the original
 file names appear in the selectors. Audio files can be up to 25 MB each. The default calendar runs
 from December 4 through Christmas Eve.
-Add an optional Starbucks card number and PIN in /dev to show a scratch-to-reveal card below
-the letter videos. Each value has its own scratch area. The reveal is a fun interaction, not
-security: anyone with the public letter can get both values.
+The letter shows a still Snapchat+ picture below its videos. Add optional custom text beneath the
+picture in /dev; it does not flip or open.
 The letter also has a memory ornament: add a note, choose one of your uploaded photos, and record
 up to 30 seconds of audio in /dev or upload an audio file (3 MB maximum). The ornament opens to
-show the keepsake, and fully scratching the gift card triggers a brief snowfall burst.
+show the keepsake.
 
 At countdown zero, the site plays the local **Jingle Bells** track on loop. If a browser blocks
 autoplay, it shows a single button to start the song.
@@ -56,7 +55,7 @@ autoplay, it shows a single button to start the song.
 ## Deploying
 
 - Without MongoDB, settings and uploaded files live in `data/`; keep that folder on persistent storage.
-- With MongoDB, settings (including the gift-card number and PIN), photos, and voice messages are stored in the database, and uploaded videos use GridFS.
+- With MongoDB, settings, photos, and voice messages are stored in the database, and uploaded videos use GridFS.
 - Set `DEV_PASSWORD` in your host's environment and serve over HTTPS.
 - Five wrong admin sign-ins from one address lock it out for a minute.
 - `/healthz` returns `ok` for uptime checks.
@@ -64,7 +63,7 @@ autoplay, it shows a single button to start the song.
 ## Free hosting (static copy)
 
 Run `npm run export` to build a `dist` folder: the whole site as plain files, with your saved
-wording, Advent calendar, gift-card details, photos, videos, Advent music, voice message, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
+wording, Advent calendar, present picture and text, photos, videos, Advent music, voice message, and countdown song. Upload it to a free static host such as Cloudflare Pages (Workers & Pages >
 Create > Drag and drop). To change things later, run `npm start`, edit at /dev, save, run
 `npm run export` again and re-upload. You can also edit `settings.json` in `dist` with a text editor.
 

@@ -30,8 +30,7 @@ const TEXT_LIMITS = {
   buttonUrl: 500,
   recipientName: 60,
   backgroundVideo: 200,
-  giftCardCode: 120,
-  giftCardPin: 32,
+  presentText: 1000,
   memoryNote: 500,
   signatureClosing: 100,
   signatureName: 100
@@ -124,8 +123,7 @@ function defaultSettings() {
     afterMessage: "I have been watching from the workshop, and I could not be prouder of the kindness you showed this year.\n\nThe elves tell me you were helpful, thoughtful and brave. Keep it up, and leave a cookie out for the reindeer.\n\nWishing you a day filled with warmth, wonder, and the people you love.",
     buttonLabel: "",
     buttonUrl: "",
-    giftCardCode: "",
-    giftCardPin: "",
+    presentText: "",
     memoryNote: DEFAULT_MEMORY_NOTE,
     signatureClosing: DEFAULT_SIGNATURE_CLOSING,
     signatureName: DEFAULT_SIGNATURE_NAME,
@@ -194,6 +192,8 @@ function fixSaved(saved) {
   // The old built-in YouTube default is replaced by the bundled cabin video.
   if (saved.backgroundVideo === "https://www.youtube.com/watch?v=kfW-5iTuDnc") saved.backgroundVideo = "";
   const settings = { ...defaultSettings(), ...saved };
+  delete settings.giftCardCode;
+  delete settings.giftCardPin;
   if (!Array.isArray(saved.letterVideos)) {
     settings.letterVideos = Array.isArray(saved.tiktoks)
       ? saved.tiktoks.filter(id => typeof id === "string" && /^\d{15,25}$/.test(id)).slice(0, MAX_VIDEOS).map(id => ({ type: "tiktok", id }))
@@ -766,7 +766,7 @@ function readRequestBody(request) {
 const mediaTypes = {
   "/media/bg.mp4": "video/mp4",
   "/media/poster.jpg": "image/jpeg",
-  "/media/starbucks-gift-card.webp": "image/webp"
+  "/media/present-snapchat.webp": "image/webp"
 };
 
 function serveMediaFile(request, response, file, contentType) {
@@ -929,7 +929,7 @@ const files = {
   "/dev.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/home.css": "text/css; charset=utf-8",
-  "/gift-card.js": "text/javascript; charset=utf-8",
+  "/present.js": "text/javascript; charset=utf-8",
   "/memory-ornament.js": "text/javascript; charset=utf-8",
   "/letter-video-player.js": "text/javascript; charset=utf-8",
   "/audio-player.js": "text/javascript; charset=utf-8",

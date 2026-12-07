@@ -9,7 +9,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/home.css">
-    <script src="/gift-card.js" defer></script>
+    <script src="/present.js" defer></script>
     <script src="/memory-ornament.js" defer></script>
     <script src="/letter-video-player.js" defer></script>
     <script src="/audio-player.js" defer></script>
@@ -121,16 +121,11 @@
           </fieldset>
 
           <fieldset class="settings-group">
-            <legend>Gift card in the letter</legend>
+            <legend>Present picture in the letter</legend>
             <label class="field">
-              <span class="field-head"><span>Starbucks card number</span><span class="counter" data-for="giftCardCode"></span></span>
-              <input name="giftCardCode" type="text" inputmode="numeric" maxlength="120" autocomplete="off" spellcheck="false" placeholder="6061 0000 1234 5678">
-              <small>The number appears in groups of four on the card.</small>
-            </label>
-            <label class="field">
-              <span class="field-head"><span>Starbucks card PIN</span><span class="counter" data-for="giftCardPin"></span></span>
-              <input name="giftCardPin" type="text" inputmode="numeric" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Add the PIN">
-              <small>Each value has its own scratch-off area. Anyone who opens the public letter can reveal them, so scratching is just for fun, not security. Leave both empty to hide the gift.</small>
+              <span class="field-head"><span>Text under the picture</span><span class="counter" data-for="presentText"></span></span>
+              <textarea name="presentText" rows="3" maxlength="1000" placeholder="Write the message you want to show under the picture."></textarea>
+              <small>The picture stays still. Leave this empty if you only want to show the picture.</small>
             </label>
           </fieldset>
 
