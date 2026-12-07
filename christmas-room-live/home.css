@@ -354,7 +354,7 @@ body.home.is-final-countdown .page-shell { visibility: hidden; }
   margin: 30px auto 8px;
   text-align: center;
 }
-.present-picture-image { display: block; width: 100%; height: auto; }
+.present-picture-image { display: block; width: min(100%, 105px); height: auto; }
 .present-picture-text {
   width: 100%;
   margin: 0;
