@@ -49,10 +49,11 @@ The letter also has a memory ornament: add a note, choose one of your uploaded p
 up to 30 seconds of audio in /dev or upload an audio file (3 MB maximum). The ornament opens to
 show the keepsake.
 
-On the countdown, visitors can click the room's large tree, choose Rayan's or Perla's tree, pick a
-decoration, and leave a nickname and message. Tree posts are public to everyone, limited to six per
-visitor address every ten minutes, and capped at 200 per tree. They are stored in MongoDB when
-configured or in `data/tree-presents.json` otherwise. Static exports include a read-only snapshot.
+On the countdown, visitors can click the room's large tree, pick a decoration, and leave a nickname
+and message on one shared tree for Rayan and Perla. Tree posts are public to everyone, limited to six
+per visitor address every ten minutes, and capped at 200 total. Older posts from the separate trees
+are kept and shown together. Posts are stored in MongoDB when configured or in
+`data/tree-presents.json` otherwise. Static exports include a read-only snapshot.
 
 At countdown zero, the site plays the local **Jingle Bells** track on loop. If a browser blocks
 autoplay, it shows a single button to start the song.

@@ -52,7 +52,8 @@ const MAX_ADVENT_AUDIO_TRACKS = 21;
 const MAX_TREE_PRESENTS = 200;
 const TREE_POST_WINDOW_MS = 10 * 60 * 1000;
 const TREE_POSTS_PER_WINDOW = 6;
-const TREE_NAMES = Object.freeze({ rayan: "Rayan", perla: "Perla" });
+const SHARED_TREE_ID = "shared";
+const LEGACY_TREE_IDS = new Set(["rayan", "perla"]);
 const TREE_DECORATIONS = new Set([
   "candy-cane", "stockings", "sweet", "cookies", "mitten", "snowglobe",
   "snowman", "gift", "wreath", "bell", "sock", "bauble", "ornament",
@@ -254,8 +255,8 @@ function parseTreePresent(body) {
   if (input.website !== undefined && input.website !== "") {
     throw new SettingsValidationError("That present couldn’t be added.");
   }
-  if (!Object.hasOwn(TREE_NAMES, input.tree)) {
-    throw new SettingsValidationError("Choose Rayan’s or Perla’s tree.");
+  if (input.tree !== SHARED_TREE_ID && !LEGACY_TREE_IDS.has(input.tree)) {
+    throw new SettingsValidationError("Choose the shared Christmas tree.");
   }
   if (typeof input.decoration !== "string" || !TREE_DECORATIONS.has(input.decoration)) {
     throw new SettingsValidationError("Choose one of the Christmas decorations.");
@@ -281,7 +282,7 @@ function parseTreePresent(body) {
     throw new SettingsValidationError("Choose a present style.");
   }
   return {
-    tree: input.tree,
+    tree: SHARED_TREE_ID,
     decoration: input.decoration,
     name,
     message,
@@ -305,7 +306,7 @@ function readTreePresentsFile() {
   }
   if (!Array.isArray(entries) || entries.some(entry =>
     !entry || typeof entry !== "object" || !/^[a-f0-9]{24}$/.test(entry.id) ||
-    !Object.hasOwn(TREE_NAMES, entry.tree) || !TREE_DECORATIONS.has(entry.decoration) ||
+    (entry.tree !== SHARED_TREE_ID && !LEGACY_TREE_IDS.has(entry.tree)) || !TREE_DECORATIONS.has(entry.decoration) ||
     typeof entry.name !== "string" || typeof entry.message !== "string" ||
     (entry.style !== "standard" && entry.style !== "highlight") ||
     typeof entry.createdAt !== "string"
@@ -315,25 +316,21 @@ function readTreePresentsFile() {
   return entries;
 }
 
-async function readTreePresents(tree) {
+async function readAllTreePresents() {
   if (mongoUri) {
     const db = await getDb();
     const entries = await db.collection("treePresents")
-      .find({ tree })
+      .find({ tree: { $in: [SHARED_TREE_ID, ...LEGACY_TREE_IDS] } })
       .sort({ createdAt: -1 })
-      .limit(MAX_TREE_PRESENTS)
+      .limit(MAX_TREE_PRESENTS * 3)
       .toArray();
-    return entries.map(({ _id, ...entry }) => ({ id: String(_id), ...entry }));
+    return entries.slice(0, MAX_TREE_PRESENTS).map(({ _id, ...entry }) => ({ id: String(_id), ...entry, tree: SHARED_TREE_ID }));
   }
   return readTreePresentsFile()
-    .filter(entry => entry.tree === tree)
+    .filter(entry => entry.tree === SHARED_TREE_ID || LEGACY_TREE_IDS.has(entry.tree))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, MAX_TREE_PRESENTS);
-}
-
-async function readAllTreePresents() {
-  const entries = await Promise.all(Object.keys(TREE_NAMES).map(readTreePresents));
-  return entries.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .slice(0, MAX_TREE_PRESENTS)
+    .map(entry => ({ ...entry, tree: SHARED_TREE_ID }));
 }
 
 function checkTreePostRateLimit(request, response) {
@@ -370,7 +367,7 @@ async function createTreePresent(input) {
   if (mongoUri) {
     const db = await getDb();
     const collection = db.collection("treePresents");
-    const existing = await collection.countDocuments({ tree: input.tree });
+    const existing = await collection.countDocuments({ tree: { $in: [SHARED_TREE_ID, ...LEGACY_TREE_IDS] } });
     if (existing >= MAX_TREE_PRESENTS) {
       throw new SettingsValidationError("This tree is full for now. Please try again later.");
     }
@@ -379,7 +376,7 @@ async function createTreePresent(input) {
   }
 
   const entries = readTreePresentsFile();
-  if (entries.filter(entry => entry.tree === input.tree).length >= MAX_TREE_PRESENTS) {
+  if (entries.filter(entry => entry.tree === SHARED_TREE_ID || LEGACY_TREE_IDS.has(entry.tree)).length >= MAX_TREE_PRESENTS) {
     throw new SettingsValidationError("This tree is full for now. Please try again later.");
   }
   fs.mkdirSync(dataDirectory, { recursive: true });
@@ -1151,12 +1148,12 @@ const server = http.createServer(async (request, response) => {
 
   if (pathname === "/api/tree-presents" && request.method === "GET") {
     const tree = new URL(request.url, "http://localhost").searchParams.get("tree");
-    if (tree !== "all" && !Object.hasOwn(TREE_NAMES, tree)) {
-      send(response, 400, "Choose Rayan’s or Perla’s tree.");
+    if (tree !== "all" && tree !== SHARED_TREE_ID && !LEGACY_TREE_IDS.has(tree)) {
+      send(response, 400, "Choose the shared Christmas tree.");
       return;
     }
     try {
-      sendJson(response, 200, tree === "all" ? await readAllTreePresents() : await readTreePresents(tree));
+      sendJson(response, 200, await readAllTreePresents());
     } catch (error) {
       console.error("Could not load presents for the Christmas tree:", error);
       send(response, 503, "The tree’s presents are not available right now.");

@@ -83,6 +83,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(indexResponse.status, 200);
   assert.match(indexResponse.headers.get("content-security-policy"), /https:\/\/open\.spotify\.com/);
   const indexHtml = await indexResponse.text();
+  assert.match(indexHtml, /aria-label="Open the shared Christmas tree and leave a present"/);
   assert.match(indexHtml, /Jingle%20Bells_spotdown\.org\.mp3/);
   assert.match(indexHtml, /id="christmas-song"[^>]*loop/);
   assert.match(indexHtml, /id="countdown"[^>]*hidden/);
@@ -127,6 +128,8 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   const treeScript = await treeScriptResponse.text();
   assert.match(treeScript, /Rayan/);
   assert.match(treeScript, /Perla/);
+  assert.match(treeScript, /tree: "shared"/);
+  assert.doesNotMatch(treeScript, /Choose a tree/);
   assert.match(treeScript, /createTreePresent|api\/tree-presents/);
 
   const audioPlayerScriptResponse = await fetch(`${baseUrl}/audio-player.js`);
@@ -440,6 +443,35 @@ test("shared Christmas trees accept safe, rate-limited public presents", async (
   assert.equal(allResponse.status, 200);
   assert.deepEqual(await allResponse.json(), []);
 
+  const legacyPosts = [
+    {
+      id: "aaaaaaaaaaaaaaaaaaaaaaaa",
+      tree: "rayan",
+      decoration: "star",
+      name: "Old Rayan guest",
+      message: "A note from the old Rayan tree.",
+      style: "standard",
+      createdAt: "2026-12-01T00:00:00.000Z"
+    },
+    {
+      id: "bbbbbbbbbbbbbbbbbbbbbbbb",
+      tree: "perla",
+      decoration: "heart",
+      name: "Old Perla guest",
+      message: "A note from the old Perla tree.",
+      style: "highlight",
+      createdAt: "2026-12-02T00:00:00.000Z"
+    }
+  ];
+  fs.writeFileSync(
+    path.join(temporaryDirectory, "data", "tree-presents.json"),
+    JSON.stringify(legacyPosts)
+  );
+  const migratedResponse = await fetch(`${baseUrl}/api/tree-presents?tree=shared`);
+  assert.equal(migratedResponse.status, 200);
+  const migrated = await migratedResponse.json();
+  assert.deepEqual(migrated.map(entry => entry.tree), ["shared", "shared"]);
+
   const invalidTreeResponse = await fetch(`${baseUrl}/api/tree-presents?tree=unknown`);
   assert.equal(invalidTreeResponse.status, 400);
 
@@ -450,7 +482,7 @@ test("shared Christmas trees accept safe, rate-limited public presents", async (
       "Sec-Fetch-Site": "cross-site"
     },
     body: JSON.stringify({
-      tree: "rayan",
+      tree: "shared",
       decoration: "gift",
       name: "Guest",
       message: "A happy holiday!",
@@ -464,7 +496,7 @@ test("shared Christmas trees accept safe, rate-limited public presents", async (
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      tree: "rayan",
+      tree: "shared",
       decoration: "gift",
       name: "Guest",
       message: "Short",
@@ -480,7 +512,7 @@ test("shared Christmas trees accept safe, rate-limited public presents", async (
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        tree: index === 0 ? "rayan" : "perla",
+        tree: ["shared", "rayan", "perla"][index % 3],
         decoration: "gift",
         name: "Guest",
         message: "Happy holidays!",
@@ -493,22 +525,25 @@ test("shared Christmas trees accept safe, rate-limited public presents", async (
     assert.match(entry.id, /^[a-f0-9]{24}$/);
     assert.equal(entry.name, "Guest");
     assert.equal(entry.message, "Happy holidays!");
+    assert.equal(entry.tree, "shared");
     assert.equal("ip" in entry, false);
     submitted.push(entry);
   }
 
-  const rayanResponse = await fetch(`${baseUrl}/api/tree-presents?tree=rayan`);
-  assert.equal(rayanResponse.status, 200);
-  assert.deepEqual(await rayanResponse.json(), [submitted[0]]);
-  const perlaResponse = await fetch(`${baseUrl}/api/tree-presents?tree=perla`);
-  assert.equal(perlaResponse.status, 200);
-  assert.equal((await perlaResponse.json()).length, 5);
+  const sharedResponse = await fetch(`${baseUrl}/api/tree-presents?tree=shared`);
+  assert.equal(sharedResponse.status, 200);
+  const sharedPosts = await sharedResponse.json();
+  assert.equal(sharedPosts.length, 8);
+  assert.deepEqual(sharedPosts.map(entry => entry.tree), Array(8).fill("shared"));
+  const legacyAliasResponse = await fetch(`${baseUrl}/api/tree-presents?tree=rayan`);
+  assert.equal(legacyAliasResponse.status, 200);
+  assert.deepEqual(await legacyAliasResponse.json(), sharedPosts);
 
   const rateLimited = await fetch(`${baseUrl}/api/tree-presents`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      tree: "rayan",
+      tree: "perla",
       decoration: "gift",
       name: "Guest",
       message: "One more present!",

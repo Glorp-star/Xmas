@@ -1,8 +1,4 @@
 (() => {
-  const trees = {
-    rayan: "Rayan",
-    perla: "Perla"
-  };
   const decorations = [
     { id: "candy-cane", label: "Candy cane", icon: "🍭" },
     { id: "stockings", label: "Stockings", icon: "🧦" },
@@ -47,8 +43,7 @@
   const noteSender = $("#tree-note-sender");
   const noteMessage = $("#tree-note-message");
 
-  let step = "choose";
-  let selectedTree = "";
+  let step = "tree";
   let selectedDecoration = null;
   let selectedStyle = "standard";
   let posts = [];
@@ -72,12 +67,21 @@
   }
 
   function startDialog() {
-    step = "choose";
-    selectedTree = "";
+    step = "tree";
+    posts = allPosts;
     selectedDecoration = null;
     selectedStyle = "standard";
     dialog.showModal();
     render();
+    if (!allPostsLoaded) {
+      loadAllPosts().then(() => {
+        posts = allPosts;
+        if (dialog.open && step === "tree") render();
+      }).catch(error => {
+        console.error("Could not load presents for the shared Christmas tree:", error);
+        showError(error.message);
+      });
+    }
   }
 
   function makeHead(title, description, backAction, progress) {
@@ -94,42 +98,9 @@
 
   function render() {
     content.replaceChildren();
-    if (step === "choose") renderTreeChoices();
-    else if (step === "tree") renderTree();
+    if (step === "tree") renderTree();
     else if (step === "decor") renderDecorations();
     else if (step === "message") renderMessageForm();
-  }
-
-  function renderTreeChoices() {
-    content.append(makeHead("Choose a tree", "Which tree would you like to leave a present on?"));
-    const list = make("div", "tree-choice-list");
-    for (const [id, name] of Object.entries(trees)) {
-      const button = makeButton("tree-recipient", "", () => {
-        selectedTree = id;
-        posts = allPosts.filter(post => post.tree === id);
-        selectedDecoration = null;
-        step = "tree";
-        render();
-        if (!allPostsLoaded) {
-          loadAllPosts().then(() => {
-            posts = allPosts.filter(post => post.tree === id);
-            render();
-          }).catch(error => {
-            console.error("Could not load presents for the Christmas tree:", error);
-            showError(error.message);
-          });
-        }
-      }, `Open ${name}'s Christmas tree`);
-      const art = make("span", "tree-recipient-art", "🎄");
-      art.setAttribute("aria-hidden", "true");
-      const label = make("span", "tree-recipient-label");
-      label.append(make("strong", "", `${name}'s Tree`), make("small", "", "Choose this tree"));
-      const arrow = make("span", "tree-recipient-arrow", "›");
-      arrow.setAttribute("aria-hidden", "true");
-      button.append(art, label, arrow);
-      list.append(button);
-    }
-    content.append(list);
   }
 
   function treeIllustration() {
@@ -200,12 +171,7 @@
   }
 
   function renderTree() {
-    const name = trees[selectedTree];
-    if (!name) return renderTreeChoices();
-    content.append(makeHead(`${name}'s Tree`, "Pick a decoration, write a little note, and leave it here for everyone to see.", () => {
-      step = "choose";
-      render();
-    }));
+    content.append(makeHead("Rayan & Perla’s Tree", "One tree for everyone to decorate. Leave a present and a little note."));
     const stage = make("div", "tree-stage");
     stage.append(treeIllustration());
     const ornaments = make("div", "tree-stage-ornaments");
@@ -223,7 +189,6 @@
   }
 
   function renderDecorations() {
-    const name = trees[selectedTree];
     content.append(makeHead("Select a decor!", "Pick something festive to hang on the tree.", () => {
       step = "tree";
       render();
@@ -273,12 +238,11 @@
     footer.append(progress, actions);
     body.append(footer);
     content.append(body);
-    content.setAttribute("aria-label", `${name}'s tree decorations`);
+    content.setAttribute("aria-label", "Shared Christmas tree decorations");
   }
 
   function renderMessageForm() {
-    const name = trees[selectedTree];
-    content.append(makeHead(`Leave ${name} a message!`, "A little note makes your present extra special.", () => {
+    content.append(makeHead("Leave a message!", "A little note makes your present extra special.", () => {
       step = "decor";
       render();
     }, "Write your note"));
@@ -375,7 +339,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            tree: selectedTree,
+            tree: "shared",
             decoration: selectedDecoration.id,
             name: nameInput.value.trim(),
             message: messageInput.value.trim(),
@@ -387,7 +351,7 @@
         if (!response.ok) throw new Error((await response.text()) || "Your present couldn’t be added. Try again.");
         const created = await response.json();
         allPosts.unshift(created);
-        posts = allPosts.filter(post => post.tree === selectedTree);
+        posts = allPosts;
         renderTreeDecorations();
         saving = false;
         step = "tree";
@@ -401,7 +365,7 @@
       }
     });
     content.append(form);
-    content.setAttribute("aria-label", `Leave a message on ${name}'s tree`);
+    content.setAttribute("aria-label", "Leave a message on the shared tree");
     window.setTimeout(() => nameInput.focus({ preventScroll: true }), 0);
   }
 
@@ -410,14 +374,14 @@
     const apiIsMissing = response.status === 404;
     const apiReturnedHtml = response.ok && !response.headers.get("content-type")?.includes("application/json");
     if (apiIsMissing || apiReturnedHtml) response = await fetch("/tree-presents.json", { cache: "no-store" });
-    if (!response.ok) throw new Error("The trees’ presents couldn’t load. Please try again.");
+    if (!response.ok) throw new Error("The shared tree’s presents couldn’t load. Please try again.");
     const entries = await response.json();
     if (!Array.isArray(entries)) throw new Error("The tree’s presents came back in an unexpected format.");
     allPosts = entries.filter(entry =>
-      entry && Object.hasOwn(trees, entry.tree) &&
+      entry && (entry.tree === "shared" || entry.tree === "rayan" || entry.tree === "perla") &&
       decorations.some(item => item.id === entry.decoration) &&
       typeof entry.name === "string" && typeof entry.message === "string"
-    );
+    ).map(entry => ({ ...entry, tree: "shared" }));
     allPostsLoaded = true;
     renderTreeDecorations();
   }
@@ -431,7 +395,7 @@
     const decoration = decorations.find(item => item.id === post.decoration);
     if (!decoration) return;
     noteIcon.textContent = decoration.icon;
-    noteTitle.textContent = `${trees[post.tree] || "Christmas"} tree`;
+    noteTitle.textContent = "Rayan & Perla’s tree";
     noteSender.textContent = `${post.name} left a present`;
     noteMessage.textContent = post.message;
     noteDialog.showModal();
