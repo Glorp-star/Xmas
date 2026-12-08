@@ -91,6 +91,9 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="delivery-route"/);
   assert.match(indexHtml, /id="delivery-sleigh"/);
   assert.match(indexHtml, /id="present-container"/);
+  assert.match(indexHtml, /id="tree-hotspot"/);
+  assert.match(indexHtml, /id="tree-dialog"/);
+  assert.match(indexHtml, /id="tree-note-dialog"/);
   assert.match(indexHtml, /id="memory-ornament-container"/);
   assert.match(indexHtml, /id="background-video-toggle"/);
   assert.match(indexHtml, /id="advent-launcher"/);
@@ -98,6 +101,7 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(indexHtml, /id="advent-surprise"/);
   assert.match(indexHtml, /id="advent-surprise-home"/);
   assert.match(indexHtml, /src="\/present\.js"/);
+  assert.match(indexHtml, /src="\/tree-gifting\.js"/);
   assert.match(indexHtml, /src="\/memory-ornament\.js"/);
   assert.match(indexHtml, /src="\/audio-player\.js"/);
   assert.doesNotMatch(indexHtml, /id="share-button"/);
@@ -116,6 +120,14 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.match(playerScript, /video\.addEventListener\("loadedmetadata", capturePosterFrame\)/);
   assert.match(playerScript, /bestPoster = canvas\.toDataURL/);
   assert.match(playerScript, /averageBrightness >= 20 && visibleRatio >= 0\.08/);
+
+  const treeScriptResponse = await fetch(`${baseUrl}/tree-gifting.js`);
+  assert.equal(treeScriptResponse.status, 200);
+  assert.match(treeScriptResponse.headers.get("content-type"), /javascript/);
+  const treeScript = await treeScriptResponse.text();
+  assert.match(treeScript, /Rayan/);
+  assert.match(treeScript, /Perla/);
+  assert.match(treeScript, /createTreePresent|api\/tree-presents/);
 
   const audioPlayerScriptResponse = await fetch(`${baseUrl}/audio-player.js`);
   assert.equal(audioPlayerScriptResponse.status, 200);
@@ -423,6 +435,91 @@ test("uploads MP4s, preserves legacy TikToks, and streams byte ranges", async ()
   assert.equal(invalidPresentTextResponse.status, 400);
 });
 
+test("shared Christmas trees accept safe, rate-limited public presents", async () => {
+  const allResponse = await fetch(`${baseUrl}/api/tree-presents?tree=all`);
+  assert.equal(allResponse.status, 200);
+  assert.deepEqual(await allResponse.json(), []);
+
+  const invalidTreeResponse = await fetch(`${baseUrl}/api/tree-presents?tree=unknown`);
+  assert.equal(invalidTreeResponse.status, 400);
+
+  const crossSiteResponse = await fetch(`${baseUrl}/api/tree-presents`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Sec-Fetch-Site": "cross-site"
+    },
+    body: JSON.stringify({
+      tree: "rayan",
+      decoration: "gift",
+      name: "Guest",
+      message: "A happy holiday!",
+      style: "standard",
+      website: ""
+    })
+  });
+  assert.equal(crossSiteResponse.status, 403);
+
+  const invalidMessageResponse = await fetch(`${baseUrl}/api/tree-presents`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tree: "rayan",
+      decoration: "gift",
+      name: "Guest",
+      message: "Short",
+      style: "standard",
+      website: ""
+    })
+  });
+  assert.equal(invalidMessageResponse.status, 400);
+
+  const submitted = [];
+  for (let index = 0; index < 6; index += 1) {
+    const response = await fetch(`${baseUrl}/api/tree-presents`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tree: index === 0 ? "rayan" : "perla",
+        decoration: "gift",
+        name: "Guest",
+        message: "Happy holidays!",
+        style: "standard",
+        website: ""
+      })
+    });
+    assert.equal(response.status, 201);
+    const entry = await response.json();
+    assert.match(entry.id, /^[a-f0-9]{24}$/);
+    assert.equal(entry.name, "Guest");
+    assert.equal(entry.message, "Happy holidays!");
+    assert.equal("ip" in entry, false);
+    submitted.push(entry);
+  }
+
+  const rayanResponse = await fetch(`${baseUrl}/api/tree-presents?tree=rayan`);
+  assert.equal(rayanResponse.status, 200);
+  assert.deepEqual(await rayanResponse.json(), [submitted[0]]);
+  const perlaResponse = await fetch(`${baseUrl}/api/tree-presents?tree=perla`);
+  assert.equal(perlaResponse.status, 200);
+  assert.equal((await perlaResponse.json()).length, 5);
+
+  const rateLimited = await fetch(`${baseUrl}/api/tree-presents`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tree: "rayan",
+      decoration: "gift",
+      name: "Guest",
+      message: "One more present!",
+      style: "standard",
+      website: ""
+    })
+  });
+  assert.equal(rateLimited.status, 429);
+  assert.ok(Number(rateLimited.headers.get("retry-after")) > 0);
+});
+
 test("static export includes referenced uploaded MP4s", () => {
   const exportDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "xmas-static-export-"));
   const dataDirectory = path.join(exportDirectory, "data");
@@ -463,10 +560,20 @@ test("static export includes referenced uploaded MP4s", () => {
     fs.writeFileSync(path.join(dataDirectory, "photos", adventPhotoName), Buffer.from("advent photo bytes"));
     fs.writeFileSync(path.join(dataDirectory, "memory-audio", audioName), audioBytes);
     fs.writeFileSync(path.join(dataDirectory, "memory-audio", adventTrackName), adventTrackBytes);
+    fs.writeFileSync(path.join(dataDirectory, "tree-presents.json"), JSON.stringify([{
+      id: "0123456789abcdef01234567",
+      tree: "rayan",
+      decoration: "gift",
+      name: "Guest",
+      message: "Happy holidays!",
+      style: "standard",
+      createdAt: "2026-12-07T00:00:00.000Z"
+    }]));
 
     for (const file of ["server.js", "export.js"]) {
       fs.copyFileSync(path.join(__dirname, "..", file), path.join(exportDirectory, file));
     }
+    fs.copyFileSync(path.join(__dirname, "..", "tree-gifting.js"), path.join(exportDirectory, "tree-gifting.js"));
     for (const file of ["index.html", "styles.css", "home.css", "present.js", "memory-ornament.js", "letter-video-player.js", "audio-player.js", "app.js"]) {
       fs.writeFileSync(path.join(exportDirectory, file), "");
     }
@@ -490,6 +597,16 @@ test("static export includes referenced uploaded MP4s", () => {
       videoBytes
     );
     assert.ok(fs.existsSync(path.join(exportDirectory, "dist", "audio-player.js")));
+    assert.ok(fs.existsSync(path.join(exportDirectory, "dist", "tree-gifting.js")));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(exportDirectory, "dist", "tree-presents.json"), "utf8")), [{
+      id: "0123456789abcdef01234567",
+      tree: "rayan",
+      decoration: "gift",
+      name: "Guest",
+      message: "Happy holidays!",
+      style: "standard",
+      createdAt: "2026-12-07T00:00:00.000Z"
+    }]);
     assert.equal(
       fs.readFileSync(path.join(exportDirectory, "dist", "videos", adventVideoName), "utf8"),
       "advent video bytes"

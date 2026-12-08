@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/home.css">
     <script src="/present.js" defer></script>
+    <script src="/tree-gifting.js" defer></script>
     <script src="/memory-ornament.js" defer></script>
     <script src="/letter-video-player.js" defer></script>
     <script src="/audio-player.js" defer></script>
@@ -39,6 +40,10 @@
     <div class="photo-layer" id="photo-layer" aria-hidden="true"></div>
     <button class="background-video-toggle" id="background-video-toggle" type="button" aria-pressed="false" hidden>Play background video</button>
     <canvas id="sky" aria-hidden="true"></canvas>
+    <button class="tree-hotspot" id="tree-hotspot" type="button" aria-label="Choose a Christmas tree and leave it a present">
+      <span>Leave a present</span>
+    </button>
+    <div class="tree-decoration-layer" id="tree-decoration-layer" aria-label="Presents left on the tree"></div>
     <div class="final-count" id="final-count" aria-hidden="true" hidden><span class="final-number" id="final-number">10</span></div>
 
     <main class="page-shell">
@@ -222,6 +227,18 @@
       <p class="advent-surprise-message" id="advent-surprise-message"></p>
       <div class="advent-surprise-media" id="advent-surprise-media"></div>
       <button class="advent-surprise-home" id="advent-surprise-home" type="button">Back to countdown</button>
+    </dialog>
+
+    <dialog class="tree-dialog" id="tree-dialog" aria-label="Add a present to a Christmas tree">
+      <button class="tree-dialog-close" id="tree-dialog-close" type="button" aria-label="Close tree decorations">×</button>
+      <div class="tree-dialog-content" id="tree-dialog-content"></div>
+    </dialog>
+    <dialog class="tree-note-dialog" id="tree-note-dialog" aria-labelledby="tree-note-title">
+      <button class="tree-dialog-close" id="tree-note-close" type="button" aria-label="Close present message">×</button>
+      <p class="tree-note-icon" id="tree-note-icon" aria-hidden="true"></p>
+      <h2 id="tree-note-title"></h2>
+      <p class="tree-note-sender" id="tree-note-sender"></p>
+      <p class="tree-note-message" id="tree-note-message"></p>
     </dialog>
 
     <button class="song-retry" id="song-retry" type="button" hidden>Play Jingle Bells</button>

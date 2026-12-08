@@ -9,6 +9,7 @@ const musicDirectory = path.join(publicDirectory, "media", "music");
 const dataDirectory = process.env.DATA_DIR || path.join(__dirname, "data");
 const mongoUri = process.env.MONGODB_URI || "";
 const settingsFile = path.join(dataDirectory, "site-settings.json");
+const treePresentsFile = path.join(dataDirectory, "tree-presents.json");
 const photoDirectory = path.join(dataDirectory, "photos");
 const videoDirectory = path.join(dataDirectory, "videos");
 const memoryAudioDirectory = path.join(dataDirectory, "memory-audio");
@@ -48,6 +49,16 @@ const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_MEMORY_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_ADVENT_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_ADVENT_AUDIO_TRACKS = 21;
+const MAX_TREE_PRESENTS = 200;
+const TREE_POST_WINDOW_MS = 10 * 60 * 1000;
+const TREE_POSTS_PER_WINDOW = 6;
+const TREE_NAMES = Object.freeze({ rayan: "Rayan", perla: "Perla" });
+const TREE_DECORATIONS = new Set([
+  "candy-cane", "stockings", "sweet", "cookies", "mitten", "snowglobe",
+  "snowman", "gift", "wreath", "bell", "sock", "bauble", "ornament",
+  "holly", "cupcake", "snowflake", "snowman-cookie", "gingerbread",
+  "reindeer", "star", "tree", "heart", "cocoa", "santa"
+]);
 const PHOTO_NAME = /^[a-f0-9]{16}\.(jpg|png|webp|gif)$/;
 const PHOTO_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
 const VIDEO_NAME = /^[a-f0-9]{16}\.mp4$/;
@@ -235,6 +246,149 @@ async function writeSettings(settings) {
   fs.renameSync(temporaryFile, settingsFile);
 }
 
+function parseTreePresent(body) {
+  const input = JSON.parse(body);
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new SettingsValidationError("A present needs a tree, decoration, nickname, and message.");
+  }
+  if (input.website !== undefined && input.website !== "") {
+    throw new SettingsValidationError("That present couldn’t be added.");
+  }
+  if (!Object.hasOwn(TREE_NAMES, input.tree)) {
+    throw new SettingsValidationError("Choose Rayan’s or Perla’s tree.");
+  }
+  if (typeof input.decoration !== "string" || !TREE_DECORATIONS.has(input.decoration)) {
+    throw new SettingsValidationError("Choose one of the Christmas decorations.");
+  }
+  if (typeof input.name !== "string" || typeof input.message !== "string") {
+    throw new SettingsValidationError("Add your nickname and a short message.");
+  }
+  const name = input.name
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const message = input.message
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim();
+  if (!name || name.length > 15) {
+    throw new SettingsValidationError("Your nickname must be between 1 and 15 characters.");
+  }
+  if (message.length < 10 || message.length > 500) {
+    throw new SettingsValidationError("Your message must be between 10 and 500 characters.");
+  }
+  if (input.style !== "standard" && input.style !== "highlight") {
+    throw new SettingsValidationError("Choose a present style.");
+  }
+  return {
+    tree: input.tree,
+    decoration: input.decoration,
+    name,
+    message,
+    style: input.style
+  };
+}
+
+function readTreePresentsFile() {
+  let contents;
+  try {
+    contents = fs.readFileSync(treePresentsFile, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+  let entries;
+  try {
+    entries = JSON.parse(contents);
+  } catch {
+    throw new Error("Saved tree presents are not valid JSON.");
+  }
+  if (!Array.isArray(entries) || entries.some(entry =>
+    !entry || typeof entry !== "object" || !/^[a-f0-9]{24}$/.test(entry.id) ||
+    !Object.hasOwn(TREE_NAMES, entry.tree) || !TREE_DECORATIONS.has(entry.decoration) ||
+    typeof entry.name !== "string" || typeof entry.message !== "string" ||
+    (entry.style !== "standard" && entry.style !== "highlight") ||
+    typeof entry.createdAt !== "string"
+  )) {
+    throw new Error("Saved tree presents have an invalid format.");
+  }
+  return entries;
+}
+
+async function readTreePresents(tree) {
+  if (mongoUri) {
+    const db = await getDb();
+    const entries = await db.collection("treePresents")
+      .find({ tree })
+      .sort({ createdAt: -1 })
+      .limit(MAX_TREE_PRESENTS)
+      .toArray();
+    return entries.map(({ _id, ...entry }) => ({ id: String(_id), ...entry }));
+  }
+  return readTreePresentsFile()
+    .filter(entry => entry.tree === tree)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, MAX_TREE_PRESENTS);
+}
+
+async function readAllTreePresents() {
+  const entries = await Promise.all(Object.keys(TREE_NAMES).map(readTreePresents));
+  return entries.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+function checkTreePostRateLimit(request, response) {
+  const now = Date.now();
+  for (const [ip, entry] of treePostAttempts) {
+    if (now - entry.startedAt >= TREE_POST_WINDOW_MS) treePostAttempts.delete(ip);
+  }
+  if (treePostAttempts.size > 5000) treePostAttempts.clear();
+
+  const ip = request.socket.remoteAddress || "unknown";
+  const entry = treePostAttempts.get(ip);
+  if (entry && now - entry.startedAt < TREE_POST_WINDOW_MS && entry.count >= TREE_POSTS_PER_WINDOW) {
+    const retryAfter = Math.max(1, Math.ceil((TREE_POST_WINDOW_MS - (now - entry.startedAt)) / 1000));
+    send(response, 429, "That’s a lot of presents at once. Please try again later.", "text/plain; charset=utf-8", {
+      "Retry-After": String(retryAfter)
+    });
+    return false;
+  }
+  if (!entry || now - entry.startedAt >= TREE_POST_WINDOW_MS) {
+    treePostAttempts.set(ip, { startedAt: now, count: 1 });
+  } else {
+    entry.count += 1;
+  }
+  return true;
+}
+
+async function createTreePresent(input) {
+  const createdAt = new Date().toISOString();
+  const present = {
+    id: crypto.randomBytes(12).toString("hex"),
+    ...input,
+    createdAt
+  };
+  if (mongoUri) {
+    const db = await getDb();
+    const collection = db.collection("treePresents");
+    const existing = await collection.countDocuments({ tree: input.tree });
+    if (existing >= MAX_TREE_PRESENTS) {
+      throw new SettingsValidationError("This tree is full for now. Please try again later.");
+    }
+    await collection.insertOne({ _id: present.id, ...present });
+    return present;
+  }
+
+  const entries = readTreePresentsFile();
+  if (entries.filter(entry => entry.tree === input.tree).length >= MAX_TREE_PRESENTS) {
+    throw new SettingsValidationError("This tree is full for now. Please try again later.");
+  }
+  fs.mkdirSync(dataDirectory, { recursive: true });
+  const temporaryFile = `${treePresentsFile}.tmp`;
+  fs.writeFileSync(temporaryFile, `${JSON.stringify([...entries, present], null, 2)}\n`, "utf8");
+  fs.renameSync(temporaryFile, treePresentsFile);
+  return present;
+}
+
 async function savePhoto(name, type, buffer) {
   if (mongoUri) {
     const db = await getDb();
@@ -339,6 +493,7 @@ function isAdmin(request) {
 }
 
 const failedLogins = new Map();
+const treePostAttempts = new Map();
 const MAX_FAILURES = 5;
 const LOCKOUT_MS = 60 * 1000;
 
@@ -929,6 +1084,7 @@ const files = {
   "/dev.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/home.css": "text/css; charset=utf-8",
+  "/tree-gifting.js": "text/javascript; charset=utf-8",
   "/present.js": "text/javascript; charset=utf-8",
   "/memory-ornament.js": "text/javascript; charset=utf-8",
   "/letter-video-player.js": "text/javascript; charset=utf-8",
@@ -989,6 +1145,48 @@ const server = http.createServer(async (request, response) => {
     } catch (error) {
       console.error("Could not load settings:", error.message);
       send(response, 503, "The settings are not available right now.");
+    }
+    return;
+  }
+
+  if (pathname === "/api/tree-presents" && request.method === "GET") {
+    const tree = new URL(request.url, "http://localhost").searchParams.get("tree");
+    if (tree !== "all" && !Object.hasOwn(TREE_NAMES, tree)) {
+      send(response, 400, "Choose Rayan’s or Perla’s tree.");
+      return;
+    }
+    try {
+      sendJson(response, 200, tree === "all" ? await readAllTreePresents() : await readTreePresents(tree));
+    } catch (error) {
+      console.error("Could not load presents for the Christmas tree:", error);
+      send(response, 503, "The tree’s presents are not available right now.");
+    }
+    return;
+  }
+
+  if (pathname === "/api/tree-presents" && request.method === "POST") {
+    if (request.headers["sec-fetch-site"] === "cross-site") {
+      send(response, 403, "Presents can only be added from this Christmas room.");
+      return;
+    }
+    if (!request.headers["content-type"]?.startsWith("application/json")) {
+      send(response, 415, "Send the present as JSON.");
+      return;
+    }
+    try {
+      const input = parseTreePresent(await readRequestBody(request));
+      if (!checkTreePostRateLimit(request, response)) return;
+      sendJson(response, 201, await createTreePresent(input));
+    } catch (error) {
+      const isClientError = error instanceof SyntaxError || error instanceof SettingsValidationError;
+      if (!isClientError) console.error("Could not add a present to the Christmas tree:", error);
+      send(
+        response,
+        isClientError ? 400 : 500,
+        isClientError
+          ? error instanceof SyntaxError ? "That present couldn’t be read." : error.message
+          : "Could not add a present to the Christmas tree."
+      );
     }
     return;
   }
